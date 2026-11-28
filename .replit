@@ -1,0 +1,13 @@
+modules = ["python-3.12", "nodejs-20"]
+run = "bash replit-start.sh"
+
+[nix]
+channel = "stable-24_05"
+
+[deployment]
+run = ["bash", "replit-start.sh"]
+deploymentTarget = "autoscale"
+
+[[ports]]
+localPort = 5000
+externalPort = 80
