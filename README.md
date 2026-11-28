@@ -17,6 +17,20 @@ suggestions, notifications, and role-based analytics.
 - **Database:** PostgreSQL (Docker) via SQLAlchemy; SQLite fallback for local dev
 - **AI:** baseline forecasting + transparent supplier matching + redistribution rules (Pandas/NumPy/scikit-learn in requirements for extension)
 
+## Run on GitHub Codespaces (no local install)
+
+GitHub Pages cannot run this app (static hosting only — no backend/database),
+and GitHub Actions only builds/tests. To run the full stack on GitHub's
+servers for a demo, use **Codespaces**:
+
+1. Open the repo → green **Code** button → **Codespaces** tab → **Create codespace on main**.
+2. In the Codespace terminal run: `docker compose up --build`
+3. Open the forwarded **port 5173** (Ports tab) — that's the app. Port 8000 is the API (`/docs` for Swagger).
+
+The Codespace is a temporary dev environment (it stops when idle), not
+production hosting. For always-on hosting use a PaaS (Render/Railway/Fly.io)
+with the same `docker-compose.yml` services.
+
 ## Quick start (Docker — recommended)
 
 ```bash
