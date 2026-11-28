@@ -1,7 +1,9 @@
 import axios from "axios";
 
 export const api = axios.create({
-  baseURL: (import.meta.env.VITE_API_URL || "http://localhost:8000") + "/api/v1",
+  // Default to a relative path so the Vite dev proxy (and nginx in Docker)
+  // forwards /api to the backend — works locally and in Codespaces with no CORS/env setup.
+  baseURL: import.meta.env.VITE_API_URL ? `${import.meta.env.VITE_API_URL}/api/v1` : "/api/v1",
 });
 
 api.interceptors.request.use((cfg) => {
