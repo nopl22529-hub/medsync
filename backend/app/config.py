@@ -1,12 +1,17 @@
+import os
+
 from pydantic_settings import BaseSettings
+
+# On Vercel the filesystem is read-only except /tmp; use a throwaway demo DB there.
+_ON_VERCEL = bool(os.environ.get("VERCEL"))
 
 
 class Settings(BaseSettings):
-    database_url: str = "sqlite:///./medsync.db"
+    database_url: str = "sqlite:////tmp/medsync.db" if _ON_VERCEL else "sqlite:///./medsync.db"
     secret_key: str = "dev-only-change-me"
     access_token_expire_minutes: int = 60
     refresh_token_expire_days: int = 7
-    cors_origins: str = "http://localhost:5173"
+    cors_origins: str = "*" if _ON_VERCEL else "http://localhost:5173"
     seed_demo: bool = True
 
     class Config:
