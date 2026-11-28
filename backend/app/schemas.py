@@ -1,0 +1,247 @@
+from datetime import date
+from typing import Optional
+
+from pydantic import BaseModel, EmailStr, Field
+
+from .models import BloodRequestStatus, OrderStatus, OrgStatus, OrgType, Role, TransferStatus
+
+
+class RegisterOrg(BaseModel):
+    organization_name: str = Field(min_length=2, max_length=200)
+    organization_type: OrgType
+    license_no: Optional[str] = None
+    city: Optional[str] = None
+    phone: Optional[str] = None
+    full_name: str = Field(min_length=2, max_length=200)
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=128)
+
+
+class Login(BaseModel):
+    email: EmailStr
+    password: str
+
+
+class TokenOut(BaseModel):
+    access_token: str
+    refresh_token: str
+    token_type: str = "bearer"
+
+
+class RefreshIn(BaseModel):
+    refresh_token: str
+
+
+class PasswordChange(BaseModel):
+    current_password: str
+    new_password: str = Field(min_length=8, max_length=128)
+
+
+class UserOut(BaseModel):
+    id: int
+    email: str
+    full_name: str
+    role: Role
+    organization_id: Optional[int]
+    is_demo: bool
+
+    class Config:
+        from_attributes = True
+
+
+class OrgOut(BaseModel):
+    id: int
+    name: str
+    type: OrgType
+    status: OrgStatus
+    license_no: Optional[str]
+    email: Optional[str]
+    phone: Optional[str]
+    city: Optional[str]
+    address: Optional[str]
+    is_demo: bool
+
+    class Config:
+        from_attributes = True
+
+
+class OrgUpdate(BaseModel):
+    name: Optional[str] = None
+    phone: Optional[str] = None
+    city: Optional[str] = None
+    address: Optional[str] = None
+
+
+class ProductIn(BaseModel):
+    name: str = Field(min_length=2, max_length=200)
+    generic_name: Optional[str] = None
+    category: Optional[str] = None
+    unit: str = "unit"
+    description: Optional[str] = None
+
+
+class ProductOut(ProductIn):
+    id: int
+    manufacturer_org_id: Optional[int]
+    is_demo: bool
+
+    class Config:
+        from_attributes = True
+
+
+class OfferIn(BaseModel):
+    product_id: int
+    price: float = Field(ge=0)
+    quantity_available: int = Field(ge=0)
+    delivery_days: int = Field(ge=0, le=90)
+
+
+class OfferOut(OfferIn):
+    id: int
+    supplier_org_id: int
+    is_active: bool
+    is_demo: bool
+
+    class Config:
+        from_attributes = True
+
+
+class InventoryIn(BaseModel):
+    product_id: int
+    batch_number: str = Field(min_length=1, max_length=100)
+    quantity: int = Field(ge=0)
+    expiry_date: Optional[date] = None
+    reorder_level: int = Field(default=10, ge=0)
+    unit_cost: float = Field(default=0, ge=0)
+
+
+class InventoryOut(InventoryIn):
+    id: int
+    organization_id: int
+    is_demo: bool
+
+    class Config:
+        from_attributes = True
+
+
+class InventoryAdjust(BaseModel):
+    change_qty: int
+    reason: str = "adjustment"
+
+
+class OrderItemIn(BaseModel):
+    product_id: int
+    quantity: int = Field(gt=0)
+
+
+class OrderIn(BaseModel):
+    supplier_org_id: int
+    items: list[OrderItemIn] = Field(min_length=1)
+    notes: Optional[str] = None
+
+
+class OrderOut(BaseModel):
+    id: int
+    buyer_org_id: int
+    supplier_org_id: int
+    status: OrderStatus
+    total_amount: float
+    notes: Optional[str]
+    is_demo: bool
+
+    class Config:
+        from_attributes = True
+
+
+class OrderStatusIn(BaseModel):
+    status: OrderStatus
+    tracking_note: Optional[str] = None
+
+
+class RatingIn(BaseModel):
+    rating: float = Field(ge=1, le=5)
+    comment: Optional[str] = None
+
+
+class BloodUnitIn(BaseModel):
+    blood_group: str = Field(pattern=r"^(A|B|AB|O)[+-]$")
+    units: int = Field(ge=0)
+    expiry_date: Optional[date] = None
+    batch_code: Optional[str] = None
+
+
+class BloodUnitOut(BloodUnitIn):
+    id: int
+    bloodbank_org_id: int
+    is_demo: bool
+
+    class Config:
+        from_attributes = True
+
+
+class BloodRequestIn(BaseModel):
+    blood_group: str = Field(pattern=r"^(A|B|AB|O)[+-]$")
+    units_needed: int = Field(gt=0)
+    urgency: str = "normal"
+    bloodbank_org_id: Optional[int] = None
+    notes: Optional[str] = None
+
+
+class BloodRequestOut(BloodRequestIn):
+    id: int
+    hospital_org_id: int
+    status: BloodRequestStatus
+    is_demo: bool
+
+    class Config:
+        from_attributes = True
+
+
+class BloodReviewIn(BaseModel):
+    accept: bool
+    note: Optional[str] = None
+
+
+class NotificationOut(BaseModel):
+    id: int
+    type: str
+    title: str
+    body: Optional[str]
+    is_read: bool
+
+    class Config:
+        from_attributes = True
+
+
+class PredictionOut(BaseModel):
+    id: int
+    organization_id: int
+    product_id: int
+    horizon_days: int
+    predicted_demand: float
+    current_stock: int
+    shortage_risk: str
+    recommended_order_qty: int
+    model_label: str
+    is_simulated: bool
+
+    class Config:
+        from_attributes = True
+
+
+class TransferOut(BaseModel):
+    id: int
+    from_org_id: int
+    to_org_id: int
+    product_id: int
+    quantity: int
+    status: TransferStatus
+    reason: Optional[str]
+    is_simulated: bool
+
+    class Config:
+        from_attributes = True
+
+
+class TransferDecision(BaseModel):
+    approve: bool

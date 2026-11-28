@@ -1,0 +1,91 @@
+"""End-to-end API tests on a temp SQLite DB (seeded demo data)."""
+import os
+
+os.environ["DATABASE_URL"] = "sqlite:///./test_medsync.db"
+os.environ["SECRET_KEY"] = "test-secret"
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.database import Base, engine
+from app.main import app
+
+
+@pytest.fixture(scope="module")
+def client():
+    Base.metadata.drop_all(bind=engine)
+    with TestClient(app) as c:
+        yield c
+    Base.metadata.drop_all(bind=engine)
+
+
+def login(client, email):
+    r = client.post("/api/v1/auth/login", json={"email": email, "password": "Demo1234!"})
+    assert r.status_code == 200, r.text
+    return {"Authorization": f"Bearer {r.json()['access_token']}"}
+
+
+def test_health(client):
+    assert client.get("/health").json()["status"] == "ok"
+
+
+def test_demo_login_and_me(client):
+    h = login(client, "pharmacy1@medsync.demo")
+    me = client.get("/api/v1/auth/me", headers=h).json()
+    assert me["role"] == "pharmacy_manager" and me["is_demo"] is True
+
+
+def test_org_isolation_inventory(client):
+    h1 = login(client, "pharmacy1@medsync.demo")
+    h2 = login(client, "pharmacy2@medsync.demo")
+    inv1 = client.get("/api/v1/inventory", headers=h1).json()
+    inv2 = client.get("/api/v1/inventory", headers=h2).json()
+    assert inv1 and inv2
+    assert {i["organization_id"] for i in inv1}.isdisjoint({i["organization_id"] for i in inv2})
+
+
+def test_marketplace_and_order_flow(client):
+    pharm = login(client, "pharmacy1@medsync.demo")
+    found = client.get("/api/v1/marketplace/search", headers=pharm, params={"q": "Paracetamol"}).json()
+    assert found["results"], "expected demo offers for Paracetamol"
+    best = found["results"][0]
+    order = client.post("/api/v1/orders", headers=pharm, json={
+        "supplier_org_id": best["supplier_org_id"],
+        "items": [{"product_id": best["product_id"], "quantity": 2}]}).json()
+    assert order["status"] == "pending"
+    # supplier of that org accepts (demo supplier accounts map by org order)
+    admin = login(client, "admin@medsync.demo")
+    orgs = client.get("/api/v1/admin/organizations", headers=admin).json()
+    supplier_org = next(o for o in orgs if o["id"] == best["supplier_org_id"])
+    assert supplier_org["type"] in ("supplier", "pharma_company")
+
+
+def test_blood_never_auto_allocated(client):
+    hosp = login(client, "hospital1@medsync.demo")
+    r = client.post("/api/v1/blood/requests", headers=hosp, json={
+        "blood_group": "O+", "units_needed": 1, "urgency": "urgent"})
+    assert r.status_code == 201
+    assert r.json()["status"] == "pending"  # waits for human review
+
+
+def test_forecast_labeled_simulated(client):
+    pharm = login(client, "pharmacy1@medsync.demo")
+    products = client.get("/api/v1/products", headers=pharm).json()
+    pred = client.post(f"/api/v1/ai/forecast/{products[0]['id']}", headers=pharm).json()
+    assert pred["is_simulated"] is True
+    assert pred["model_label"] == "baseline-moving-average-v1"
+
+
+def test_register_pending_then_approve(client):
+    r = client.post("/api/v1/auth/register", json={
+        "organization_name": "Test Clinic Pharmacy", "organization_type": "pharmacy",
+        "full_name": "Test User", "email": "testuser@example.com", "password": "TestPass123!"})
+    assert r.status_code == 201
+    blocked = client.post("/api/v1/auth/login", json={"email": "testuser@example.com", "password": "TestPass123!"})
+    assert blocked.status_code == 403  # pending approval
+    admin = login(client, "admin@medsync.demo")
+    pending = client.get("/api/v1/admin/organizations", headers=admin, params={"status": "pending"}).json()
+    org = next(o for o in pending if o["name"] == "Test Clinic Pharmacy")
+    assert client.post(f"/api/v1/admin/organizations/{org['id']}/approve", headers=admin).status_code == 200
+    ok = client.post("/api/v1/auth/login", json={"email": "testuser@example.com", "password": "TestPass123!"})
+    assert ok.status_code == 200

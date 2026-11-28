@@ -1,0 +1,316 @@
+"""MedSync database models. Normalized, org-isolated, demo-flagged.
+
+Organization is the isolation boundary: every business row carries
+organization_id (or buyer/supplier org ids) and API queries filter by the
+caller's organization unless the caller is Super Admin or the endpoint is
+explicitly cross-org (marketplace search, blood availability search).
+"""
+import enum
+from datetime import datetime
+
+from sqlalchemy import (
+    Boolean, CheckConstraint, Column, Date, DateTime, Enum, Float,
+    ForeignKey, Integer, String, Text, UniqueConstraint,
+)
+from sqlalchemy.orm import relationship
+
+from .database import Base
+
+
+def now():
+    return datetime.utcnow()
+
+
+class Role(str, enum.Enum):
+    super_admin = "super_admin"
+    hospital_admin = "hospital_admin"
+    pharmacy_manager = "pharmacy_manager"
+    pharma_manager = "pharma_manager"
+    supplier_manager = "supplier_manager"
+    bloodbank_admin = "bloodbank_admin"
+
+
+class OrgType(str, enum.Enum):
+    hospital = "hospital"
+    pharmacy = "pharmacy"
+    pharma_company = "pharma_company"
+    supplier = "supplier"
+    blood_bank = "blood_bank"
+
+
+class OrgStatus(str, enum.Enum):
+    pending = "pending"
+    approved = "approved"
+    rejected = "rejected"
+    suspended = "suspended"
+
+
+class OrderStatus(str, enum.Enum):
+    pending = "pending"
+    accepted = "accepted"
+    rejected = "rejected"
+    shipped = "shipped"
+    delivered = "delivered"
+    confirmed = "confirmed"
+    cancelled = "cancelled"
+
+
+class BloodRequestStatus(str, enum.Enum):
+    pending = "pending"
+    accepted = "accepted"
+    rejected = "rejected"
+    fulfilled = "fulfilled"
+    cancelled = "cancelled"
+
+
+class TransferStatus(str, enum.Enum):
+    suggested = "suggested"
+    approved = "approved"
+    rejected = "rejected"
+    completed = "completed"
+
+
+class Organization(Base):
+    __tablename__ = "organizations"
+    id = Column(Integer, primary_key=True)
+    name = Column(String(200), nullable=False, index=True)
+    type = Column(Enum(OrgType), nullable=False, index=True)
+    status = Column(Enum(OrgStatus), default=OrgStatus.pending, nullable=False, index=True)
+    license_no = Column(String(100), unique=True, nullable=True)
+    email = Column(String(200), nullable=True)
+    phone = Column(String(50), nullable=True)
+    city = Column(String(100), nullable=True)
+    address = Column(String(300), nullable=True)
+    is_demo = Column(Boolean, default=False, nullable=False)
+    created_at = Column(DateTime, default=now, nullable=False)
+    updated_at = Column(DateTime, default=now, onupdate=now, nullable=False)
+    users = relationship("User", back_populates="organization")
+
+
+class User(Base):
+    __tablename__ = "users"
+    id = Column(Integer, primary_key=True)
+    email = Column(String(200), unique=True, nullable=False, index=True)
+    hashed_password = Column(String(300), nullable=False)
+    full_name = Column(String(200), nullable=False)
+    role = Column(Enum(Role), nullable=False, index=True)
+    organization_id = Column(ForeignKey("organizations.id"), nullable=True, index=True)
+    is_active = Column(Boolean, default=True, nullable=False)
+    is_demo = Column(Boolean, default=False, nullable=False)
+    created_at = Column(DateTime, default=now, nullable=False)
+    updated_at = Column(DateTime, default=now, onupdate=now, nullable=False)
+    organization = relationship("Organization", back_populates="users")
+
+
+class Product(Base):
+    __tablename__ = "products"
+    id = Column(Integer, primary_key=True)
+    name = Column(String(200), nullable=False, index=True)
+    generic_name = Column(String(200), nullable=True, index=True)
+    category = Column(String(100), nullable=True, index=True)
+    unit = Column(String(50), default="unit", nullable=False)
+    manufacturer_org_id = Column(ForeignKey("organizations.id"), nullable=True, index=True)
+    description = Column(Text, nullable=True)
+    is_demo = Column(Boolean, default=False, nullable=False)
+    created_at = Column(DateTime, default=now, nullable=False)
+    updated_at = Column(DateTime, default=now, onupdate=now, nullable=False)
+
+
+class SupplierOffer(Base):
+    """A supplier/pharma company's sellable offer for a product (marketplace)."""
+    __tablename__ = "supplier_offers"
+    id = Column(Integer, primary_key=True)
+    supplier_org_id = Column(ForeignKey("organizations.id"), nullable=False, index=True)
+    product_id = Column(ForeignKey("products.id"), nullable=False, index=True)
+    price = Column(Float, nullable=False)
+    quantity_available = Column(Integer, default=0, nullable=False)
+    delivery_days = Column(Integer, default=3, nullable=False)
+    is_active = Column(Boolean, default=True, nullable=False)
+    is_demo = Column(Boolean, default=False, nullable=False)
+    created_at = Column(DateTime, default=now, nullable=False)
+    updated_at = Column(DateTime, default=now, onupdate=now, nullable=False)
+    __table_args__ = (
+        UniqueConstraint("supplier_org_id", "product_id", name="uq_offer_supplier_product"),
+        CheckConstraint("price >= 0", name="ck_offer_price"),
+        CheckConstraint("quantity_available >= 0", name="ck_offer_qty"),
+    )
+
+
+class InventoryItem(Base):
+    __tablename__ = "inventory"
+    id = Column(Integer, primary_key=True)
+    organization_id = Column(ForeignKey("organizations.id"), nullable=False, index=True)
+    product_id = Column(ForeignKey("products.id"), nullable=False, index=True)
+    batch_number = Column(String(100), nullable=False, index=True)
+    quantity = Column(Integer, default=0, nullable=False)
+    expiry_date = Column(Date, nullable=True, index=True)
+    reorder_level = Column(Integer, default=10, nullable=False)
+    unit_cost = Column(Float, default=0, nullable=False)
+    is_demo = Column(Boolean, default=False, nullable=False)
+    created_at = Column(DateTime, default=now, nullable=False)
+    updated_at = Column(DateTime, default=now, onupdate=now, nullable=False)
+    __table_args__ = (
+        UniqueConstraint("organization_id", "product_id", "batch_number", name="uq_inv_org_prod_batch"),
+        CheckConstraint("quantity >= 0", name="ck_inv_qty"),
+    )
+
+
+class StockMovement(Base):
+    __tablename__ = "stock_movements"
+    id = Column(Integer, primary_key=True)
+    inventory_id = Column(ForeignKey("inventory.id"), nullable=False, index=True)
+    change_qty = Column(Integer, nullable=False)
+    reason = Column(String(100), nullable=False)  # receipt|issue|adjustment|transfer_in|transfer_out
+    ref_type = Column(String(50), nullable=True)
+    ref_id = Column(Integer, nullable=True)
+    created_by_user_id = Column(ForeignKey("users.id"), nullable=True)
+    created_at = Column(DateTime, default=now, nullable=False)
+
+
+class ConsumptionRecord(Base):
+    """Daily usage per org/product — input to demand forecasting."""
+    __tablename__ = "consumption_records"
+    id = Column(Integer, primary_key=True)
+    organization_id = Column(ForeignKey("organizations.id"), nullable=False, index=True)
+    product_id = Column(ForeignKey("products.id"), nullable=False, index=True)
+    date = Column(Date, nullable=False, index=True)
+    quantity_used = Column(Integer, nullable=False)
+    is_demo = Column(Boolean, default=False, nullable=False)
+
+
+class PurchaseOrder(Base):
+    __tablename__ = "purchase_orders"
+    id = Column(Integer, primary_key=True)
+    buyer_org_id = Column(ForeignKey("organizations.id"), nullable=False, index=True)
+    supplier_org_id = Column(ForeignKey("organizations.id"), nullable=False, index=True)
+    status = Column(Enum(OrderStatus), default=OrderStatus.pending, nullable=False, index=True)
+    total_amount = Column(Float, default=0, nullable=False)
+    notes = Column(Text, nullable=True)
+    is_demo = Column(Boolean, default=False, nullable=False)
+    created_at = Column(DateTime, default=now, nullable=False)
+    updated_at = Column(DateTime, default=now, onupdate=now, nullable=False)
+    items = relationship("OrderItem", back_populates="order", cascade="all, delete-orphan")
+
+
+class OrderItem(Base):
+    __tablename__ = "order_items"
+    id = Column(Integer, primary_key=True)
+    order_id = Column(ForeignKey("purchase_orders.id"), nullable=False, index=True)
+    product_id = Column(ForeignKey("products.id"), nullable=False, index=True)
+    quantity = Column(Integer, nullable=False)
+    unit_price = Column(Float, nullable=False)
+    order = relationship("PurchaseOrder", back_populates="items")
+    __table_args__ = (CheckConstraint("quantity > 0", name="ck_item_qty"),)
+
+
+class Delivery(Base):
+    __tablename__ = "deliveries"
+    id = Column(Integer, primary_key=True)
+    order_id = Column(ForeignKey("purchase_orders.id"), unique=True, nullable=False)
+    status = Column(String(50), default="preparing", nullable=False)
+    tracking_note = Column(String(300), nullable=True)
+    eta_days = Column(Integer, nullable=True)
+    created_at = Column(DateTime, default=now, nullable=False)
+    updated_at = Column(DateTime, default=now, onupdate=now, nullable=False)
+
+
+class SupplierRating(Base):
+    __tablename__ = "supplier_ratings"
+    id = Column(Integer, primary_key=True)
+    supplier_org_id = Column(ForeignKey("organizations.id"), nullable=False, index=True)
+    buyer_org_id = Column(ForeignKey("organizations.id"), nullable=False)
+    order_id = Column(ForeignKey("purchase_orders.id"), nullable=True)
+    rating = Column(Float, nullable=False)
+    comment = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=now, nullable=False)
+    __table_args__ = (CheckConstraint("rating >= 1 AND rating <= 5", name="ck_rating"),)
+
+
+class BloodUnit(Base):
+    __tablename__ = "blood_units"
+    id = Column(Integer, primary_key=True)
+    bloodbank_org_id = Column(ForeignKey("organizations.id"), nullable=False, index=True)
+    blood_group = Column(String(5), nullable=False, index=True)  # A+ A- B+ B- AB+ AB- O+ O-
+    units = Column(Integer, default=0, nullable=False)
+    expiry_date = Column(Date, nullable=True, index=True)
+    batch_code = Column(String(100), nullable=True)
+    is_demo = Column(Boolean, default=False, nullable=False)
+    created_at = Column(DateTime, default=now, nullable=False)
+    updated_at = Column(DateTime, default=now, onupdate=now, nullable=False)
+    __table_args__ = (CheckConstraint("units >= 0", name="ck_blood_units"),)
+
+
+class BloodRequest(Base):
+    """Hospital -> blood bank request. NEVER auto-allocated: a blood bank
+    admin must review and accept/reject. Compatibility is informational only."""
+    __tablename__ = "blood_requests"
+    id = Column(Integer, primary_key=True)
+    hospital_org_id = Column(ForeignKey("organizations.id"), nullable=False, index=True)
+    bloodbank_org_id = Column(ForeignKey("organizations.id"), nullable=True, index=True)
+    blood_group = Column(String(5), nullable=False, index=True)
+    units_needed = Column(Integer, nullable=False)
+    urgency = Column(String(20), default="normal", nullable=False)  # normal|urgent|emergency
+    status = Column(Enum(BloodRequestStatus), default=BloodRequestStatus.pending, nullable=False, index=True)
+    notes = Column(Text, nullable=True)
+    reviewed_by_user_id = Column(ForeignKey("users.id"), nullable=True)
+    is_demo = Column(Boolean, default=False, nullable=False)
+    created_at = Column(DateTime, default=now, nullable=False)
+    updated_at = Column(DateTime, default=now, onupdate=now, nullable=False)
+
+
+class Notification(Base):
+    __tablename__ = "notifications"
+    id = Column(Integer, primary_key=True)
+    organization_id = Column(ForeignKey("organizations.id"), nullable=False, index=True)
+    user_id = Column(ForeignKey("users.id"), nullable=True, index=True)
+    type = Column(String(50), nullable=False, index=True)
+    title = Column(String(200), nullable=False)
+    body = Column(Text, nullable=True)
+    is_read = Column(Boolean, default=False, nullable=False)
+    created_at = Column(DateTime, default=now, nullable=False)
+
+
+class Prediction(Base):
+    """Baseline forecast output. is_simulated=True whenever demo/synthetic
+    history was used. Not clinically validated; human approval required."""
+    __tablename__ = "predictions"
+    id = Column(Integer, primary_key=True)
+    organization_id = Column(ForeignKey("organizations.id"), nullable=False, index=True)
+    product_id = Column(ForeignKey("products.id"), nullable=False, index=True)
+    horizon_days = Column(Integer, default=30, nullable=False)
+    predicted_demand = Column(Float, nullable=False)
+    current_stock = Column(Integer, nullable=False)
+    shortage_risk = Column(String(20), nullable=False)  # low|medium|high
+    recommended_order_qty = Column(Integer, default=0, nullable=False)
+    model_label = Column(String(100), default="baseline-moving-average-v1", nullable=False)
+    is_simulated = Column(Boolean, default=True, nullable=False)
+    created_at = Column(DateTime, default=now, nullable=False)
+
+
+class StockTransfer(Base):
+    """Smart redistribution suggestion. Requires approval from both orgs
+    (recorded as status transitions) before inventory changes."""
+    __tablename__ = "stock_transfers"
+    id = Column(Integer, primary_key=True)
+    from_org_id = Column(ForeignKey("organizations.id"), nullable=False, index=True)
+    to_org_id = Column(ForeignKey("organizations.id"), nullable=False, index=True)
+    product_id = Column(ForeignKey("products.id"), nullable=False, index=True)
+    quantity = Column(Integer, nullable=False)
+    batch_number = Column(String(100), nullable=True)
+    status = Column(Enum(TransferStatus), default=TransferStatus.suggested, nullable=False, index=True)
+    reason = Column(Text, nullable=True)
+    is_simulated = Column(Boolean, default=True, nullable=False)
+    created_at = Column(DateTime, default=now, nullable=False)
+    updated_at = Column(DateTime, default=now, onupdate=now, nullable=False)
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_logs"
+    id = Column(Integer, primary_key=True)
+    user_id = Column(ForeignKey("users.id"), nullable=True, index=True)
+    organization_id = Column(ForeignKey("organizations.id"), nullable=True, index=True)
+    action = Column(String(100), nullable=False, index=True)
+    entity = Column(String(50), nullable=True)
+    entity_id = Column(Integer, nullable=True)
+    detail = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=now, nullable=False)
