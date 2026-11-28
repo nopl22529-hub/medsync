@@ -1,0 +1,1 @@
+{"buildCommand":"cd frontend && npm install --no-audit --no-fund && npm run build","outputDirectory":"frontend/dist","rewrites":[{"destination":"/api/index.py","source":"/api/(.*)"},{"destination":"/api/index.py","source":"/health"},{"destination":"/index.html","source":"/(.*)"}]}
