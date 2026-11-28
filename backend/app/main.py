@@ -36,3 +36,13 @@ def health():
 for r in (auth.router, admin.router, catalog.router, inventory.router,
           orders.router, blood.router, insights.router):
     app.include_router(r, prefix="/api/v1")
+
+# Single-container deploys (e.g. Render): serve the built frontend from the
+# same port as the API when FRONTEND_DIST points at the Vite build output.
+import os
+
+from fastapi.staticfiles import StaticFiles
+
+_frontend_dist = os.environ.get("FRONTEND_DIST", "")
+if _frontend_dist and os.path.isdir(_frontend_dist):
+    app.mount("/", StaticFiles(directory=_frontend_dist, html=True), name="frontend")
