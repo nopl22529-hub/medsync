@@ -2,67 +2,100 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ---------- MedSync v1.0 identity: navy + vivid teal ---------- */
-:root {
-  --ink: #04122b;
-  --deep: #071a3d;
-  --raised: #0a2f6b;
-  --teal: #00b4a6;
-  --teal-bright: #14c8cc;
-  --mint: #7fe7dc;
-  --paper: #f2f7ff;
-  --muted: #9fb3d9;
+/* ---------- MedSync v1.0 identity: navy + vivid teal ----------
+   Colors are RGB triplets so Tailwind opacity modifiers keep working
+   (rgb(var(--paper) / 0.6)). Dark is the default identity; light mode
+   flips the same tokens. `.force-dark` re-pins the dark values for
+   subtrees that must always render dark (Landing, Auth). */
+:root,
+.force-dark {
+  --ink: 4 18 43;          /* #04122B page base */
+  --deep: 7 26 61;         /* #071A3D surface */
+  --raised: 10 47 107;     /* #0A2F6B raised / logo navy */
+  --teal: 0 180 166;       /* #00B4A6 primary */
+  --teal-bright: 20 200 204; /* #14C8CC bright accent */
+  --mint: 127 231 220;     /* #7FE7DC mint highlight */
+  --paper: 242 247 255;    /* #F2F7FF primary text */
+  --muted: 185 203 232;    /* #B9CBE8 muted text (raised contrast) */
+  --line: 127 231 220;     /* border base (mint-tinted) */
+  --on-accent: 4 18 43;    /* text on solid teal fills */
+  --card-bg: 4 18 43;      /* solid layer under card gradients… */
+  --card-bg-alpha: 0;      /* …transparent in dark (glow shows through) */
+  color-scheme: dark;
 }
+
+html[data-theme="light"] {
+  --ink: 244 247 252;      /* #F4F7FC page base */
+  --deep: 255 255 255;     /* #FFFFFF surface */
+  --raised: 234 240 250;   /* #EAF0FA raised */
+  --teal: 0 145 127;       /* #00917F primary (AA on white) */
+  --teal-bright: 12 138 156; /* #0C8A9C bright accent (deepened for AA small text) */
+  --mint: 0 115 104;       /* #007368 mint-as-text on white */
+  --paper: 10 31 68;       /* #0A1F44 primary text */
+  --muted: 74 91 122;      /* #4A5B7A muted text */
+  --line: 110 145 195;     /* border base (blue-gray) */
+  --on-accent: 255 255 255;
+  --card-bg: 255 255 255;
+  --card-bg-alpha: 1;      /* solid white cards in light mode */
+  color-scheme: light;
+}
+
+/* Landing/Auth subtrees stay dark even when the dashboard is light. */
+.force-dark { color-scheme: dark; }
 
 html { scroll-behavior: smooth; }
 
 body {
   @apply bg-ink text-paper antialiased font-sans;
   background-image:
-    radial-gradient(1100px 520px at 85% -10%, rgba(10, 47, 107, 0.45), transparent 60%),
-    radial-gradient(900px 480px at -10% 30%, rgba(0, 180, 166, 0.12), transparent 60%);
+    radial-gradient(1100px 520px at 85% -10%, rgb(var(--raised) / 0.45), transparent 60%),
+    radial-gradient(900px 480px at -10% 30%, rgb(var(--teal) / 0.12), transparent 60%);
   background-attachment: fixed;
 }
 
-::selection { background: rgba(20, 200, 204, 0.35); color: #f2f7ff; }
+::selection { background: rgb(var(--teal-bright) / 0.35); color: rgb(var(--paper)); }
 
-/* Slim dark scrollbar */
-* { scrollbar-width: thin; scrollbar-color: rgba(20, 200, 204, 0.35) transparent; }
+/* Slim scrollbar */
+* { scrollbar-width: thin; scrollbar-color: rgb(var(--teal-bright) / 0.35) transparent; }
 ::-webkit-scrollbar { width: 8px; height: 8px; }
-::-webkit-scrollbar-thumb { background: rgba(20, 200, 204, 0.3); border-radius: 8px; }
+::-webkit-scrollbar-thumb { background: rgb(var(--teal-bright) / 0.3); border-radius: 8px; }
 ::-webkit-scrollbar-track { background: transparent; }
 
 :focus-visible {
-  outline: 2px solid var(--teal-bright);
+  outline: 2px solid rgb(var(--teal-bright));
   outline-offset: 2px;
   border-radius: 6px;
 }
 
 /* ---------- Surfaces (flatter, crisper than the old glass) ---------- */
 .glass {
-  background: linear-gradient(160deg, rgba(242, 247, 255, 0.06), rgba(242, 247, 255, 0.02));
-  border: 1px solid rgba(127, 231, 220, 0.14);
+  background:
+    linear-gradient(160deg, rgb(var(--paper) / 0.06), rgb(var(--paper) / 0.02)),
+    rgb(var(--card-bg) / var(--card-bg-alpha));
+  border: 1px solid rgb(var(--line) / 0.14);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   box-shadow: 0 12px 36px -16px rgba(0, 0, 0, 0.55);
 }
 .glass-strong {
-  background: linear-gradient(165deg, rgba(7, 26, 61, 0.92), rgba(4, 18, 43, 0.95));
-  border: 1px solid rgba(127, 231, 220, 0.16);
+  background: linear-gradient(165deg, rgb(var(--deep) / 0.92), rgb(var(--ink) / 0.95));
+  border: 1px solid rgb(var(--line) / 0.16);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   box-shadow: 0 20px 48px -20px rgba(0, 0, 0, 0.6);
 }
 .glass-quiet {
-  background: rgba(242, 247, 255, 0.03);
-  border: 1px solid rgba(127, 231, 220, 0.1);
+  background: rgb(var(--paper) / 0.03);
+  border: 1px solid rgb(var(--line) / 0.1);
 }
 
 /* ---------- Shared component classes (names preserved) ---------- */
 .card {
   @apply rounded-2xl p-5;
-  background: linear-gradient(160deg, rgba(242, 247, 255, 0.05), rgba(242, 247, 255, 0.02));
-  border: 1px solid rgba(127, 231, 220, 0.13);
+  background:
+    linear-gradient(160deg, rgb(var(--paper) / 0.05), rgb(var(--paper) / 0.02)),
+    rgb(var(--card-bg) / var(--card-bg-alpha));
+  border: 1px solid rgb(var(--line) / 0.13);
   box-shadow: 0 10px 30px -14px rgba(0, 0, 0, 0.5);
 }
 .btn {
@@ -70,29 +103,29 @@ body {
 }
 .btn-primary {
   @apply btn;
-  background: linear-gradient(135deg, #14c8cc, #00b4a6);
-  color: #04122b;
-  box-shadow: 0 8px 22px -10px rgba(20, 200, 204, 0.5);
+  background: linear-gradient(135deg, rgb(var(--teal-bright)), rgb(var(--teal)));
+  color: rgb(var(--on-accent));
+  box-shadow: 0 8px 22px -10px rgb(var(--teal-bright) / 0.5);
 }
 .btn-primary:hover { filter: brightness(1.1); }
 .btn-ghost {
   @apply btn text-paper;
-  border: 1px solid rgba(127, 231, 220, 0.22);
-  background: rgba(242, 247, 255, 0.04);
+  border: 1px solid rgb(var(--line) / 0.22);
+  background: rgb(var(--paper) / 0.04);
 }
-.btn-ghost:hover { background: rgba(20, 200, 204, 0.12); border-color: rgba(20, 200, 204, 0.45); }
+.btn-ghost:hover { background: rgb(var(--teal-bright) / 0.12); border-color: rgb(var(--teal-bright) / 0.45); }
 .input {
   @apply w-full rounded-xl px-3 py-2.5 text-sm text-paper placeholder:text-paper/35;
-  background: rgba(4, 18, 43, 0.6);
-  border: 1px solid rgba(127, 231, 220, 0.18);
+  background: rgb(var(--ink) / 0.6);
+  border: 1px solid rgb(var(--line) / 0.18);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 .input:focus {
   outline: none;
-  border-color: rgba(20, 200, 204, 0.7);
-  box-shadow: 0 0 0 3px rgba(20, 200, 204, 0.18);
+  border-color: rgb(var(--teal-bright) / 0.7);
+  box-shadow: 0 0 0 3px rgb(var(--teal-bright) / 0.18);
 }
-select.input option { background: #071a3d; color: #f2f7ff; }
+select.input option { background: rgb(var(--deep)); color: rgb(var(--paper)); }
 input[type="date"].input { color-scheme: dark; }
 .label { @apply block text-sm font-medium text-mint/90 mb-1.5; }
 .badge { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold; }
@@ -115,7 +148,7 @@ input[type="date"].input { color-scheme: dark; }
 }
 .tbl tbody td { @apply py-3 border-b border-mint/[0.07] text-paper/85 align-middle; }
 .tbl tbody tr { transition: background 0.15s ease; }
-.tbl tbody tr:hover { background: rgba(20, 200, 204, 0.05); }
+.tbl tbody tr:hover { background: rgb(var(--teal-bright) / 0.05); }
 .tbl tbody tr:last-child td { border-bottom: 0; }
 
 /* ---------- Motion ---------- */
@@ -134,10 +167,61 @@ input[type="date"].input { color-scheme: dark; }
 .anim-rise { animation: rise-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .pulse-dot { animation: pulse-dot 2.2s ease-in-out infinite; }
 .skeleton {
-  background: linear-gradient(100deg, rgba(242,247,255,0.05) 40%, rgba(242,247,255,0.12) 50%, rgba(242,247,255,0.05) 60%);
+  background: linear-gradient(100deg, rgb(var(--paper) / 0.05) 40%, rgb(var(--paper) / 0.12) 50%, rgb(var(--paper) / 0.05) 60%);
   background-size: 200% 100%;
   animation: shimmer 1.6s linear infinite;
 }
+
+/* ---------- Light-mode refinements ----------
+   Token vars carry most of the switch; these strengthen borders/shadows
+   that were tuned as faint tints on navy, and re-tone the semantic
+   amber/red text utilities (200-shades are unreadable on white).
+   `.force-dark` restores follow with stronger selectors. */
+html[data-theme="light"] .card,
+html[data-theme="light"] .glass {
+  border-color: rgb(var(--line) / 0.45);
+  box-shadow: 0 10px 30px -14px rgba(10, 31, 68, 0.18);
+}
+html[data-theme="light"] .glass-strong {
+  border-color: rgb(var(--line) / 0.4);
+  box-shadow: 0 16px 40px -20px rgba(10, 31, 68, 0.22);
+}
+html[data-theme="light"] .glass-quiet { border-color: rgb(var(--line) / 0.4); }
+html[data-theme="light"] .input { border-color: rgb(var(--line) / 0.6); }
+html[data-theme="light"] .btn-ghost { border-color: rgb(var(--line) / 0.55); }
+html[data-theme="light"] .tbl thead th { border-bottom-color: rgb(var(--line) / 0.5); }
+html[data-theme="light"] .tbl tbody td { border-bottom-color: rgb(var(--line) / 0.3); }
+html[data-theme="light"] input[type="date"].input { color-scheme: light; }
+html[data-theme="light"] .text-amber-100 { color: #92400E; }
+html[data-theme="light"] .text-amber-200 { color: #B45309; }
+html[data-theme="light"] .text-amber-200\/90 { color: rgb(180 83 9 / 0.9); }
+html[data-theme="light"] .text-amber-300 { color: #D97706; }
+html[data-theme="light"] .text-red-200 { color: #B91C1C; }
+html[data-theme="light"] .text-red-300 { color: #DC2626; }
+
+/* force-dark restores (Landing/Auth keep the dark tuning in light mode) */
+html[data-theme="light"] .force-dark .card,
+html[data-theme="light"] .force-dark .glass {
+  border-color: rgb(var(--line) / 0.13);
+  box-shadow: 0 10px 30px -14px rgba(0, 0, 0, 0.5);
+}
+html[data-theme="light"] .force-dark .glass { border-color: rgb(var(--line) / 0.14); box-shadow: 0 12px 36px -16px rgba(0, 0, 0, 0.55); }
+html[data-theme="light"] .force-dark .glass-strong {
+  border-color: rgb(var(--line) / 0.16);
+  box-shadow: 0 20px 48px -20px rgba(0, 0, 0, 0.6);
+}
+html[data-theme="light"] .force-dark .glass-quiet { border-color: rgb(var(--line) / 0.1); }
+html[data-theme="light"] .force-dark .input { border-color: rgb(var(--line) / 0.18); }
+html[data-theme="light"] .force-dark .btn-ghost { border-color: rgb(var(--line) / 0.22); }
+html[data-theme="light"] .force-dark .tbl thead th { border-bottom-color: rgb(var(--line) / 0.1); }
+html[data-theme="light"] .force-dark .tbl tbody td { border-bottom-color: rgb(var(--line) / 0.07); }
+html[data-theme="light"] .force-dark input[type="date"].input { color-scheme: dark; }
+html[data-theme="light"] .force-dark .text-amber-100 { color: #FEF3C7; }
+html[data-theme="light"] .force-dark .text-amber-200 { color: #FDE68A; }
+html[data-theme="light"] .force-dark .text-amber-200\/90 { color: rgb(253 230 138 / 0.9); }
+html[data-theme="light"] .force-dark .text-amber-300 { color: #FCD34D; }
+html[data-theme="light"] .force-dark .text-red-200 { color: #FECACA; }
+html[data-theme="light"] .force-dark .text-red-300 { color: #FCA5A5; }
 
 /* ---------- Reduced motion ---------- */
 @media (prefers-reduced-motion: reduce) {

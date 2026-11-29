@@ -4,6 +4,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { CheckCircle2, Search, Star } from "lucide-react";
 import { api, apiError } from "../lib/api";
 import { useAuth } from "../lib/auth";
+import { CHART_COLORS, chartTheme, useTheme } from "../lib/theme";
 import { Empty, ErrorBox, Loading, StatCard } from "../components/Layout";
 import ProductPicker from "../components/ProductPicker";
 
@@ -35,11 +36,11 @@ function statusBadge(status: string) {
     accepted: "bg-teal-bright/15 text-mint border border-teal-bright/30",
     shipped: "bg-teal-brand/30 text-mint border border-teal-bright/25",
     delivered: "bg-teal-bright/20 text-paper border border-teal-bright/40",
-    confirmed: "bg-teal-bright text-ink",
+    confirmed: "bg-teal-bright text-onaccent",
     rejected: "bg-red-500/15 text-red-200 border border-red-400/30",
     approved: "bg-teal-bright/15 text-mint border border-teal-bright/30",
     suggested: "bg-amber-400/15 text-amber-200 border border-amber-300/25",
-    completed: "bg-teal-bright text-ink",
+    completed: "bg-teal-bright text-onaccent",
   };
   return map[status] ?? "bg-paper/[0.07] text-paper/75 border border-mint/15";
 }
@@ -47,6 +48,7 @@ function statusBadge(status: string) {
 export function DashboardPage() {
   const { t } = useTranslation();
   const { user } = useAuth();
+  const ct = chartTheme[useTheme()];
   const [data, setData] = useState<Row | null>(null);
   const [preds, setPreds] = useState<Row[]>([]);
   const [err, setErr] = useState("");
@@ -80,16 +82,16 @@ export function DashboardPage() {
         {chart.length === 0 ? <p className="text-sm text-paper/50 mt-4">{t("noForecasts")}</p> : (
           <div className="h-64 mt-4"><ResponsiveContainer width="100%" height="100%">
             <BarChart data={chart}>
-              <CartesianGrid stroke="rgba(178,228,213,0.08)" strokeDasharray="3 3" vertical={false} />
-              <XAxis dataKey="name" tick={{ fill: "rgba(245,250,249,0.55)", fontSize: 12 }} axisLine={{ stroke: "rgba(178,228,213,0.15)" }} tickLine={false} />
-              <YAxis tick={{ fill: "rgba(245,250,249,0.55)", fontSize: 12 }} axisLine={false} tickLine={false} />
+              <CartesianGrid stroke={ct.grid} strokeDasharray="3 3" vertical={false} />
+              <XAxis dataKey="name" tick={{ fill: ct.tick, fontSize: 12 }} axisLine={{ stroke: ct.axis }} tickLine={false} />
+              <YAxis tick={{ fill: ct.tick, fontSize: 12 }} axisLine={false} tickLine={false} />
               <Tooltip
-                contentStyle={{ background: "#071A3D", border: "1px solid rgba(127,231,220,0.25)", borderRadius: 12, color: "#F2F7FF" }}
-                labelStyle={{ color: "#7FE7DC" }}
-                cursor={{ fill: "rgba(32,184,176,0.07)" }}
+                contentStyle={{ background: ct.tooltipBg, border: `1px solid ${ct.tooltipBorder}`, borderRadius: 12, color: ct.tooltipColor }}
+                labelStyle={{ color: ct.tooltipLabel }}
+                cursor={{ fill: ct.cursor }}
               />
-              <Bar dataKey="demand" fill="#14C8CC" name={t("predictedDemand")} radius={[6, 6, 0, 0]} />
-              <Bar dataKey="stock" fill="#00B4A6" name={t("currentStock")} radius={[6, 6, 0, 0]} />
+              <Bar dataKey="demand" fill={CHART_COLORS[1]} name={t("predictedDemand")} radius={[6, 6, 0, 0]} />
+              <Bar dataKey="stock" fill={CHART_COLORS[0]} name={t("currentStock")} radius={[6, 6, 0, 0]} />
             </BarChart></ResponsiveContainer></div>
         )}
       </div>
@@ -212,7 +214,7 @@ export function MarketplacePage() {
       {results.length === 0 ? <Empty text="No supplier offers match. Try another search." /> : (
         <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">{results.map((r) => (
           <div key={s(r.offer_id)} className={`card relative ${r.offer_id === best ? "ring-1 ring-teal-bright/60 !border-teal-bright/50" : ""}`}>
-            <div className="flex items-start justify-between gap-3"><strong className="font-display text-paper">{s(r.product_name)}</strong>{r.offer_id === best && <span className="badge bg-teal-bright text-ink shrink-0">{t("bestMatch")}</span>}</div>
+            <div className="flex items-start justify-between gap-3"><strong className="font-display text-paper">{s(r.product_name)}</strong>{r.offer_id === best && <span className="badge bg-teal-bright text-onaccent shrink-0">{t("bestMatch")}</span>}</div>
             <div className="text-sm text-paper/55 mt-1">{s(r.supplier_name)} · {s(r.supplier_city)}</div>
             <div className="text-sm mt-3 text-paper/75 flex flex-wrap items-center gap-x-2 gap-y-1">
               <span>Price <strong className="text-paper">{s(r.price)}</strong></span><span aria-hidden="true">·</span>

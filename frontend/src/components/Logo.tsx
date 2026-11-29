@@ -67,7 +67,7 @@ export default function Logo({
       </svg>
       {showWordmark && (
         <span className="font-display font-bold tracking-tight text-paper" style={{ fontSize: Math.max(14, size * 0.55), lineHeight: 1 }}>
-          Med<span className="text-[#14C8CC]">Sync</span>
+          Med<span className="text-teal-bright">Sync</span>
         </span>
       )}
     </span>

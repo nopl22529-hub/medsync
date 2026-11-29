@@ -1,25 +1,30 @@
 /** @type {import('tailwindcss').Config} */
+// Colors resolve through CSS variables (RGB triplets in index.css) so the
+// whole app can switch dark/light by flipping html[data-theme]. Token names
+// are unchanged; opacity modifiers (bg-paper/10 etc.) keep working.
+const v = (name) => `rgb(var(--${name}) / <alpha-value>)`;
 export default {
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
       colors: {
         // MedSync v1.0 identity — navy + vivid teal, derived from the logo
-        ink: "#04122B",        // Page base (deep navy)
-        deep: "#071A3D",       // Surface
-        raised: "#0A2F6B",     // Raised surface / logo navy
-        mint: "#7FE7DC",       // Mint highlight
-        paper: "#F2F7FF",      // Primary text
-        muted: "#9FB3D9",      // Muted text
+        ink: v("ink"),            // Page base (deep navy / light gray-blue)
+        deep: v("deep"),          // Surface
+        raised: v("raised"),      // Raised surface / logo navy
+        mint: v("mint"),          // Mint highlight (deep teal in light mode)
+        paper: v("paper"),        // Primary text
+        muted: v("muted"),        // Muted text
+        onaccent: v("on-accent"), // Text on solid teal fills
         teal: {
-          brand: "#00B4A6",    // Primary vivid teal (legacy name)
-          light: "#14C8CC",    // Bright accent (legacy name)
-          primary: "#00B4A6",
-          bright: "#14C8CC",
+          brand: v("teal"),          // Primary vivid teal (legacy name)
+          light: v("teal-bright"),   // Bright accent (legacy name)
+          primary: v("teal"),
+          bright: v("teal-bright"),
         },
-        cyan: { brand: "#14C8CC" }, // legacy name -> Bright accent
+        cyan: { brand: v("teal-bright") }, // legacy name -> Bright accent
         // Legacy navy names mapped onto the v1.0 navy scale
-        navy: { 900: "#04122B", 800: "#071A3D", 700: "#0A2F6B" },
+        navy: { 900: v("ink"), 800: v("deep"), 700: v("raised") },
       },
       fontFamily: {
         sans: ["Inter", "IBM Plex Sans Arabic", "system-ui", "sans-serif"],

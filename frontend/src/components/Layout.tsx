@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle, Bell, Boxes, BrainCircuit, ClipboardList, Droplets, Inbox, Languages, LayoutDashboard, Loader2, LogOut, Package, ShieldCheck, Store, UserCircle } from "lucide-react";
+import { AlertTriangle, Bell, Boxes, BrainCircuit, ClipboardList, Droplets, Inbox, Languages, LayoutDashboard, Loader2, LogOut, Moon, Package, ShieldCheck, Store, Sun, UserCircle } from "lucide-react";
 import Logo from "./Logo";
 
 export { default as Logo } from "./Logo";
@@ -9,6 +9,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { useAuth } from "../lib/auth";
 import { api } from "../lib/api";
 import { setLanguage } from "../i18n";
+import { applyTheme, useTheme } from "../lib/theme";
 
 const NAV: { to: string; key: string; icon: typeof LayoutDashboard; roles: string[] }[] = [
   { to: "/dashboard", key: "dashboard", icon: LayoutDashboard, roles: ["*"] },
@@ -32,6 +33,7 @@ export default function Layout() {
   const { t, i18n } = useTranslation();
   const location = useLocation();
   const reduce = useReducedMotion();
+  const theme = useTheme();
   const [unread, setUnread] = useState(0);
 
   useEffect(() => {
@@ -57,6 +59,18 @@ export default function Layout() {
     </button>
   );
 
+  const themeBtn = (
+    <button
+      type="button"
+      aria-label={theme === "dark" ? t("lightMode") : t("darkMode")}
+      title={theme === "dark" ? t("lightMode") : t("darkMode")}
+      className="grid place-items-center w-10 h-10 rounded-xl glass-quiet text-paper/85 hover:text-teal-bright transition"
+      onClick={() => applyTheme(theme === "dark" ? "light" : "dark")}
+    >
+      {theme === "dark" ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
+    </button>
+  );
+
   const bell = (
     <Link
       to="/notifications"
@@ -65,7 +79,7 @@ export default function Layout() {
     >
       <Bell size={18} aria-hidden="true" />
       {unread > 0 && (
-        <span className="absolute -top-1 -end-1 min-w-5 h-5 px-1 grid place-items-center rounded-full bg-teal-bright text-ink text-[11px] font-bold" aria-hidden="true">
+        <span className="absolute -top-1 -end-1 min-w-5 h-5 px-1 grid place-items-center rounded-full bg-teal-bright text-onaccent text-[11px] font-bold" aria-hidden="true">
           {unread > 99 ? "99+" : unread}
         </span>
       )}
@@ -97,7 +111,7 @@ export default function Layout() {
               <n.icon size={18} aria-hidden="true" />
               <span className="flex-1">{t(n.key)}</span>
               {n.key === "notifications" && unread > 0 && (
-                <span className="min-w-5 h-5 px-1 grid place-items-center rounded-full bg-teal-bright text-ink text-[11px] font-bold">{unread}</span>
+                <span className="min-w-5 h-5 px-1 grid place-items-center rounded-full bg-teal-bright text-onaccent text-[11px] font-bold">{unread}</span>
               )}
             </NavLink>
           ))}
@@ -129,6 +143,7 @@ export default function Layout() {
             <span className="lg:hidden"><Link to="/" aria-label={t("home")}><BrandLogo compact /></Link></span>
             <h1 className="font-display text-base sm:text-lg font-semibold text-paper truncate flex-1">{pageTitle}</h1>
             <span className="hidden sm:inline-flex">{langBtn}</span>
+            {themeBtn}
             {bell}
             <div className="hidden md:flex items-center gap-2.5 ps-1">
               <span className="grid place-items-center w-9 h-9 rounded-full bg-teal-brand/40 border border-teal-bright/30 font-display text-sm font-bold text-mint" aria-hidden="true">

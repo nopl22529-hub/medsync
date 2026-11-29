@@ -69,7 +69,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   const reduce = useReducedMotion();
   const bullets = [t("authBullet1"), t("authBullet2"), t("authBullet3"), t("authBullet4")];
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[1.05fr_1fr]">
+    <div className="force-dark bg-ink text-paper min-h-screen lg:grid lg:grid-cols-[1.05fr_1fr]">
       {/* Cinematic visual panel (desktop) */}
       <div className="relative hidden lg:block overflow-hidden" aria-hidden="true">
         <video className="absolute inset-0 w-full h-full object-cover video-vivid" src={AUTH_VIDEO} poster={AUTH_POSTER} autoPlay muted loop playsInline preload="metadata" />

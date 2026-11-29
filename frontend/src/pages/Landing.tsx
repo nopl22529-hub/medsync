@@ -127,7 +127,7 @@ export default function LandingPage() {
   });
 
   return (
-    <div className="bg-ink text-paper overflow-x-clip">
+    <div className="force-dark bg-ink text-paper overflow-x-clip min-h-screen">
       {/* ================= NAV ================= */}
       <header className="fixed top-0 inset-x-0 z-50">
         <div className="mx-auto max-w-shell px-4 sm:px-6 lg:px-8">
@@ -390,7 +390,7 @@ export default function LandingPage() {
                 <div className="mt-5 flex flex-wrap items-center gap-1.5" aria-hidden="true">
                   {["Pending", "Accepted", "Shipped", "Delivered", "Confirmed"].map((s, i) => (
                     <span key={s} className="flex items-center gap-1.5">
-                      <span className={`badge ${i === 4 ? "bg-teal-bright text-ink" : "bg-paper/[0.07] text-mint/85 border border-mint/15"}`}>{s}</span>
+                      <span className={`badge ${i === 4 ? "bg-teal-bright text-onaccent" : "bg-paper/[0.07] text-mint/85 border border-mint/15"}`}>{s}</span>
                       {i < 4 && <ArrowRight size={12} className="text-mint/40 rtl:rotate-180" />}
                     </span>
                   ))}

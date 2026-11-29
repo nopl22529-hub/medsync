@@ -44,7 +44,7 @@ function statusBadge(status: string) {
     approved: "bg-teal-bright/15 text-mint border border-teal-bright/30",
     rejected: "bg-red-500/15 text-red-200 border border-red-400/30",
     suggested: "bg-amber-400/15 text-amber-200 border border-amber-300/25",
-    completed: "bg-teal-bright text-ink",
+    completed: "bg-teal-bright text-onaccent",
     active: "bg-teal-bright/15 text-mint border border-teal-bright/30",
   };
   return map[status] ?? "bg-paper/[0.07] text-paper/75 border border-mint/15";

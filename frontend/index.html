@@ -2,6 +2,11 @@
 <html lang="en" dir="ltr">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      // Apply the saved theme before first paint (default: dark identity).
+      try { document.documentElement.dataset.theme = localStorage.getItem("medsync-theme") === "light" ? "light" : "dark"; }
+      catch (e) { document.documentElement.dataset.theme = "dark"; }
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#04122B" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
