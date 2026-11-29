@@ -9,7 +9,7 @@ import { ErrorBox, Logo } from "../components/Layout";
 import { setLanguage } from "../i18n";
 
 const AUTH_VIDEO = "https://videos.pexels.com/video-files/6997951/6997951-hd_1920_1080_25fps.mp4";
-const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
+const GOOGLE_CLIENT_ID = (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined) || "719808289976-tik2rg1pbgv22u2l6v9h9a7ovm0i5oaj.apps.googleusercontent.com";
 
 /** "Continue with Google" via Google Identity Services. Hidden unless configured. */
 export function GoogleButton({ onError }: { onError: (msg: string) => void }) {

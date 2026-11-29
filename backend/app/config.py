@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     refresh_token_expire_days: int = 7
     cors_origins: str = "*" if _ON_VERCEL else "http://localhost:5173"
     seed_demo: bool = False
-    google_client_id: str = ""
+    google_client_id: str = "719808289976-tik2rg1pbgv22u2l6v9h9a7ovm0i5oaj.apps.googleusercontent.com"
 
     class Config:
         env_file = ".env"
