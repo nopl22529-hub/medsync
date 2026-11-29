@@ -1,0 +1,21 @@
+[project]
+name = "medsync-backend"
+version = "0.1.0"
+description = "MedSync API — Better Care, In Sync (demo MVP)"
+requires-python = ">=3.12"
+# Light runtime deps only (same set as requirements-render.txt).
+# Vercel's Python service installs from pyproject.toml; the heavy
+# pandas/scikit-learn/psycopg2 set in requirements.txt is for local/Docker
+# and would blow the serverless size limit.
+dependencies = [
+    "fastapi==0.115.6",
+    "uvicorn[standard]==0.34.0",
+    "SQLAlchemy==2.0.36",
+    "pydantic==2.10.4",
+    "pydantic-settings==2.7.0",
+    "python-jose[cryptography]==3.3.0",
+    "passlib==1.7.4",
+    "python-multipart==0.0.20",
+    "email-validator==2.2.0",
+    "python-dotenv==1.0.1",
+]

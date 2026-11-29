@@ -2,12 +2,18 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import Layout from "./components/Layout";
 import { useAuth } from "./lib/auth";
 import { LoginPage, RegisterPage } from "./pages/Auth";
+import LandingPage from "./pages/Landing";
 import { DashboardPage, InventoryPage, MarketplacePage, OrdersPage, ProductsPage } from "./pages/Core";
 import { AdminPage, AiPage, BloodPage, NotificationsPage, ProfilePage } from "./pages/Extra";
 
 function Protected({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
-  if (loading) return <div className="p-10 text-slate-500">Loading…</div>;
+  if (loading)
+    return (
+      <div className="min-h-screen grid place-items-center bg-ink text-paper/60" role="status" aria-live="polite">
+        <span className="font-display text-sm tracking-[0.2em] uppercase">MedSync</span>
+      </div>
+    );
   if (!user) return <Navigate to="/login" replace />;
   return <>{children}</>;
 }
@@ -15,10 +21,11 @@ function Protected({ children }: { children: React.ReactNode }) {
 export default function App() {
   return (
     <Routes>
+      <Route path="/" element={<LandingPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route element={<Protected><Layout /></Protected>}>
-        <Route index element={<DashboardPage />} />
+        <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/inventory" element={<InventoryPage />} />
         <Route path="/products" element={<ProductsPage />} />
         <Route path="/marketplace" element={<MarketplacePage />} />
