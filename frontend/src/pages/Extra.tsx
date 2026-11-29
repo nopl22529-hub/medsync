@@ -4,6 +4,7 @@ import { AlertTriangle, CheckCircle2, Droplets } from "lucide-react";
 import { api, apiError } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { Empty, ErrorBox } from "../components/Layout";
+import ProductPicker from "../components/ProductPicker";
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "");
@@ -109,11 +110,11 @@ export function BloodPage() {
 
 export function AiPage() {
   const { t } = useTranslation();
-  const [products, setProducts] = useState<Row[]>([]); const [preds, setPreds] = useState<Row[]>([]);
+  const [preds, setPreds] = useState<Row[]>([]);
   const [transfers, setTransfers] = useState<Row[]>([]); const [pid, setPid] = useState("");
   const [err, setErr] = useState(""); const [msg, setMsg] = useState("");
   const load = () => { api.get("/ai/predictions").then((r) => setPreds(r.data)).catch(() => {}); api.get("/ai/transfers").then((r) => setTransfers(r.data)).catch(() => {}); };
-  useEffect(() => { api.get("/products").then((r) => setProducts(r.data)).catch(() => {}); load(); }, []);
+  useEffect(() => { load(); }, []);
   async function forecast() { try { await api.post(`/ai/forecast/${pid}`); setMsg("Forecast generated (baseline model)."); load(); } catch (ex) { setErr(apiError(ex)); } }
   async function suggest() { try { const r = await api.post("/ai/redistribution/suggest"); setMsg(`${r.data.length} redistribution suggestion(s) created — approval required.`); load(); } catch (ex) { setErr(apiError(ex)); } }
   async function decide(id: unknown, approve: boolean) { try { await api.post(`/ai/transfers/${id}/decide`, { approve }); setMsg(`Transfer #${id} ${approve ? "completed" : "rejected"}.`); load(); } catch (ex) { setErr(apiError(ex)); } }
@@ -123,7 +124,8 @@ export function AiPage() {
       <WarnBox text={t("baselineNote")} />
       {err && <ErrorBox text={err} />}{msg && <SuccessBox text={msg} />}
       <div className="card flex gap-3 flex-wrap">
-        <select className="input flex-1 min-w-52" value={pid} onChange={(e) => setPid(e.target.value)} aria-label="Product to forecast"><option value="">Select product to forecast…</option>{products.map((p) => <option key={s(p.id)} value={s(p.id)}>{s(p.name)}</option>)}</select>
+        <span className="flex-1 min-w-52"><ProductPicker value={pid ? Number(pid) : null}
+          onChange={(p) => setPid(p ? String(p.id) : "")} placeholder={t("pickerForecast")} /></span>
         <button className="btn-primary" disabled={!pid} onClick={forecast}>Run 30-day forecast</button>
         <button className="btn-ghost" onClick={suggest}>Suggest redistribution</button>
       </div>
@@ -176,9 +178,14 @@ export function NotificationsPage() {
 export function AdminPage() {
   const { t } = useTranslation();
   const [rows, setRows] = useState<Row[]>([]); const [err, setErr] = useState("");
-  const load = () => api.get("/admin/organizations").then((r) => setRows(r.data)).catch((e) => setErr(apiError(e)));
+  const [pendingProducts, setPendingProducts] = useState<Row[]>([]);
+  const load = () => {
+    api.get("/admin/organizations").then((r) => setRows(r.data)).catch((e) => setErr(apiError(e)));
+    api.get("/admin/products", { params: { status: "pending" } }).then((r) => setPendingProducts(r.data)).catch(() => {});
+  };
   useEffect(() => { load(); }, []);
   async function act(id: unknown, verb: string) { try { await api.post(`/admin/organizations/${id}/${verb}`); load(); } catch (ex) { setErr(apiError(ex)); } }
+  async function actProduct(id: unknown, verb: string) { try { await api.post(`/admin/products/${id}/${verb}`); load(); } catch (ex) { setErr(apiError(ex)); } }
   return (
     <div className="space-y-4">
       <PageHead eyebrow={t("admin")} title={t("admin")} sub={t("descAdmin")} />
@@ -190,8 +197,23 @@ export function AdminPage() {
             <td className="font-medium text-paper">{s(o.name)}</td>
             <td>{s(o.type)}</td><td>{s(o.city)}</td>
             <td><span className={`badge ${statusBadge(s(o.status))}`}>{s(o.status)}</span></td>
-            <td>{s(o.status) === "pending" && <span className="flex gap-2"><button className="btn-primary !py-1 !px-3" onClick={() => act(o.id, "approve")}>Approve</button><button className="btn-ghost !py-1 !px-3" onClick={() => act(o.id, "reject")}>Reject</button></span>}</td>
+            <td>{s(o.status) === "pending" && <span className="flex gap-2"><button className="btn-primary !py-1 !px-3" onClick={() => act(o.id, "approve")}>{t("approve")}</button><button className="btn-ghost !py-1 !px-3" onClick={() => act(o.id, "reject")}>{t("reject")}</button></span>}</td>
           </tr>)}</tbody></table></div>)}
+      <div className="card">
+        <h2 className="font-display font-semibold text-paper mb-2">{t("pendingProducts")} ({pendingProducts.length})</h2>
+        {pendingProducts.length === 0 ? <p className="text-sm text-paper/50">{t("noPendingProducts")}</p> : pendingProducts.map((p) => (
+          <div key={s(p.id)} className="flex flex-wrap gap-3 items-center py-3 border-b border-mint/[0.07] last:border-0 text-sm">
+            <span className="text-paper/85 flex-1 min-w-48">
+              <strong className="font-display text-paper">{s(p.name)}</strong>
+              <span className="block text-xs text-paper/45">{[s(p.generic_name), s(p.category), s(p.unit)].filter(Boolean).join(" · ") || "—"}{p.manufacturer_org_id ? ` · Org ${s(p.manufacturer_org_id)}` : ""}</span>
+            </span>
+            <span className={`badge ${statusBadge(s(p.status))}`}>{s(p.status)}</span>
+            <span className="flex gap-2">
+              <button className="btn-primary !py-1 !px-3" onClick={() => actProduct(p.id, "approve")}>{t("approve")}</button>
+              <button className="btn-ghost !py-1 !px-3" onClick={() => actProduct(p.id, "reject")}>{t("reject")}</button>
+            </span>
+          </div>))}
+      </div>
     </div>
   );
 }

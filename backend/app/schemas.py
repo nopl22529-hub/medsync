@@ -102,6 +102,8 @@ class ProductIn(BaseModel):
 class ProductOut(ProductIn):
     id: int
     manufacturer_org_id: Optional[int]
+    status: str = "approved"
+    created_by_user_id: Optional[int] = None
     is_demo: bool
 
     class Config:

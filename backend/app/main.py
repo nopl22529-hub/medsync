@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
-from .database import Base, SessionLocal, engine
+from .database import Base, SessionLocal, engine, ensure_schema
 from .routers import admin, auth, blood, catalog, insights, inventory, orders
 from .seed import seed
 
@@ -20,6 +20,7 @@ app.add_middleware(CORSMiddleware,
 @app.on_event("startup")
 def startup():
     Base.metadata.create_all(bind=engine)
+    ensure_schema()
     if settings.seed_demo:
         db = SessionLocal()
         try:

@@ -5,6 +5,7 @@ import { CheckCircle2, Search, Star } from "lucide-react";
 import { api, apiError } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { Empty, ErrorBox, Loading, StatCard } from "../components/Layout";
+import ProductPicker from "../components/ProductPicker";
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => String(v ?? "");
@@ -107,6 +108,7 @@ export function InventoryPage() {
   const nameOf = (id: unknown) => s(products.find((p) => p.id === id)?.name || id);
   async function add(e: FormEvent) {
     e.preventDefault(); setErr(""); setMsg("");
+    if (!form.product_id) { setErr("Select or add a product first."); return; }
     try {
       await api.post("/inventory", { product_id: Number(form.product_id), batch_number: form.batch_number, quantity: Number(form.quantity), expiry_date: form.expiry_date || null, reorder_level: Number(form.reorder_level), unit_cost: Number(form.unit_cost) });
       setMsg("Inventory item added."); load();
@@ -120,9 +122,8 @@ export function InventoryPage() {
       <PageHead eyebrow={t("inventory")} title={t("inventory")} sub={t("descInventory")} />
       {err && <ErrorBox text={err} />}{msg && <SuccessBox text={msg} />}
       <form onSubmit={add} className="card grid md:grid-cols-3 gap-3">
-        <select className="input" required value={form.product_id} onChange={(e) => setForm({ ...form, product_id: e.target.value })} aria-label="Product">
-          <option value="">Select product…</option>{products.map((p) => <option key={s(p.id)} value={s(p.id)}>{s(p.name)}</option>)}
-        </select>
+        <ProductPicker value={form.product_id ? Number(form.product_id) : null}
+          onChange={(p) => setForm({ ...form, product_id: p ? String(p.id) : "" })} />
         <input className="input" required placeholder="Batch number" value={form.batch_number} onChange={(e) => setForm({ ...form, batch_number: e.target.value })} aria-label="Batch number" />
         <input className="input" required type="number" min="0" placeholder="Quantity" value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} aria-label="Quantity" />
         <input className="input" type="date" value={form.expiry_date} onChange={(e) => setForm({ ...form, expiry_date: e.target.value })} aria-label="Expiry date" />
@@ -147,14 +148,14 @@ export function InventoryPage() {
 
 export function ProductsPage() {
   const { t } = useTranslation();
-  const [products, setProducts] = useState<Row[]>([]); const [offers, setOffers] = useState<Row[]>([]);
+  const [offers, setOffers] = useState<Row[]>([]);
   const [err, setErr] = useState(""); const [msg, setMsg] = useState("");
   const [p, setP] = useState({ name: "", generic_name: "", category: "", unit: "unit", description: "" });
   const [o, setO] = useState({ product_id: "", price: "", quantity_available: "", delivery_days: "3" });
-  const load = () => { api.get("/products").then((r) => setProducts(r.data)).catch((e) => setErr(apiError(e))); api.get("/offers/mine").then((r) => setOffers(r.data)).catch(() => {}); };
+  const load = () => { api.get("/offers/mine").then((r) => setOffers(r.data)).catch(() => {}); };
   useEffect(load, []);
   async function addProduct(e: FormEvent) { e.preventDefault(); try { await api.post("/products", p); setMsg("Product created."); load(); } catch (ex) { setErr(apiError(ex)); } }
-  async function addOffer(e: FormEvent) { e.preventDefault(); try { await api.post("/offers", { product_id: Number(o.product_id), price: Number(o.price), quantity_available: Number(o.quantity_available), delivery_days: Number(o.delivery_days) }); setMsg("Offer published to marketplace."); load(); } catch (ex) { setErr(apiError(ex)); } }
+  async function addOffer(e: FormEvent) { e.preventDefault(); if (!o.product_id) { setErr("Select or add a product first."); return; } try { await api.post("/offers", { product_id: Number(o.product_id), price: Number(o.price), quantity_available: Number(o.quantity_available), delivery_days: Number(o.delivery_days) }); setMsg("Offer published to marketplace."); load(); } catch (ex) { setErr(apiError(ex)); } }
   return (
     <div className="space-y-5">
       <PageHead eyebrow={t("products")} title={t("products")} sub={t("descProducts")} />
@@ -166,7 +167,8 @@ export function ProductsPage() {
           <input className="input" placeholder="Category" value={p.category} onChange={(e) => setP({ ...p, category: e.target.value })} aria-label="Category" />
           <button className="btn-primary">Create product</button></form>
         <form onSubmit={addOffer} className="card space-y-3"><h2 className="font-display font-semibold text-paper">Publish offer</h2>
-          <select className="input" required value={o.product_id} onChange={(e) => setO({ ...o, product_id: e.target.value })} aria-label="Product"><option value="">Select product…</option>{products.map((x) => <option key={s(x.id)} value={s(x.id)}>{s(x.name)}</option>)}</select>
+          <ProductPicker value={o.product_id ? Number(o.product_id) : null}
+            onChange={(p) => setO({ ...o, product_id: p ? String(p.id) : "" })} />
           <input className="input" required type="number" step="0.01" min="0" placeholder="Price" value={o.price} onChange={(e) => setO({ ...o, price: e.target.value })} aria-label="Price" />
           <input className="input" required type="number" min="0" placeholder="Quantity available" value={o.quantity_available} onChange={(e) => setO({ ...o, quantity_available: e.target.value })} aria-label="Quantity available" />
           <input className="input" type="number" min="0" placeholder="Delivery days" value={o.delivery_days} onChange={(e) => setO({ ...o, delivery_days: e.target.value })} aria-label="Delivery days" />

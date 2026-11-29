@@ -112,6 +112,8 @@ class Product(Base):
     unit = Column(String(50), default="unit", nullable=False)
     manufacturer_org_id = Column(ForeignKey("organizations.id"), nullable=True, index=True)
     description = Column(Text, nullable=True)
+    status = Column(String(20), default="approved", nullable=False, index=True)  # pending|approved|rejected
+    created_by_user_id = Column(ForeignKey("users.id"), nullable=True)
     is_demo = Column(Boolean, default=False, nullable=False)
     created_at = Column(DateTime, default=now, nullable=False)
     updated_at = Column(DateTime, default=now, onupdate=now, nullable=False)

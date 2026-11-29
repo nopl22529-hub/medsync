@@ -3,8 +3,8 @@ from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..deps import audit, require_roles
-from ..models import Organization, OrgStatus, Role, User
-from ..schemas import OrgOut, OrgUpdate
+from ..models import Organization, OrgStatus, Product, Role, User
+from ..schemas import OrgOut, OrgUpdate, ProductOut
 from ..services import notify
 
 router = APIRouter(tags=["organizations"])
@@ -42,6 +42,44 @@ def reject(org_id: int, db: Session = Depends(get_db), admin: User = Depends(req
     db.commit()
     db.refresh(org)
     return org
+
+
+@router.get("/admin/products", response_model=list[ProductOut])
+def list_products_by_status(status: str = "pending", db: Session = Depends(get_db),
+                            _: User = Depends(require_roles(Role.super_admin))):
+    return db.query(Product).filter(Product.status == status).order_by(Product.created_at.desc()).all()
+
+
+@router.post("/admin/products/{product_id}/approve", response_model=ProductOut)
+def approve_product(product_id: int, db: Session = Depends(get_db),
+                    admin: User = Depends(require_roles(Role.super_admin))):
+    p = db.get(Product, product_id)
+    if not p:
+        raise HTTPException(404, "Product not found")
+    p.status = "approved"
+    if p.manufacturer_org_id:
+        notify(db, p.manufacturer_org_id, "product_approved", "Product approved",
+               f"'{p.name}' is now in the shared MedSync catalog.", user_id=p.created_by_user_id)
+    audit(db, admin, "approve_product", "product", p.id)
+    db.commit()
+    db.refresh(p)
+    return p
+
+
+@router.post("/admin/products/{product_id}/reject", response_model=ProductOut)
+def reject_product(product_id: int, db: Session = Depends(get_db),
+                   admin: User = Depends(require_roles(Role.super_admin))):
+    p = db.get(Product, product_id)
+    if not p:
+        raise HTTPException(404, "Product not found")
+    p.status = "rejected"
+    if p.manufacturer_org_id:
+        notify(db, p.manufacturer_org_id, "product_rejected", "Product suggestion rejected",
+               f"'{p.name}' was not added to the shared MedSync catalog.", user_id=p.created_by_user_id)
+    audit(db, admin, "reject_product", "product", p.id)
+    db.commit()
+    db.refresh(p)
+    return p
 
 
 @router.get("/organizations/me", response_model=OrgOut)

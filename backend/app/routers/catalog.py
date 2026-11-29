@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from ..database import get_db
@@ -10,19 +11,64 @@ from ..services import match_score
 router = APIRouter(tags=["catalog"])
 
 
-@router.get("/products", response_model=list[ProductOut])
-def list_products(q: str = "", db: Session = Depends(get_db), _: User = Depends(current_user)):
+def _visible_products(db: Session, user: User):
+    """Approved products for everyone, plus the caller's own pending
+    suggestions (so they can use a just-suggested item immediately).
+    Super Admin sees everything."""
     query = db.query(Product)
+    if user.role == Role.super_admin:
+        return query
+    return query.filter(or_(
+        Product.status == "approved",
+        (Product.status == "pending") & (Product.manufacturer_org_id == user.organization_id),
+    ))
+
+
+@router.get("/products", response_model=list[ProductOut])
+def list_products(q: str = "", db: Session = Depends(get_db), user: User = Depends(current_user)):
+    query = _visible_products(db, user)
     if q:
         like = f"%{q}%"
         query = query.filter(Product.name.ilike(like) | Product.generic_name.ilike(like))
     return query.order_by(Product.name).limit(200).all()
 
 
+@router.post("/products/suggest", response_model=ProductOut)
+def suggest_product(body: ProductIn, db: Session = Depends(get_db),
+                    user: User = Depends(current_user)):
+    """Any org user can suggest a catalog item by name. Exact approved
+    match (case-insensitive) is returned as-is; an own-org pending match is
+    returned; otherwise a new pending product is created for Super Admin
+    approval (super_admin suggestions are approved immediately)."""
+    name = body.name.strip()
+    if len(name) < 2:
+        raise HTTPException(400, "Product name is too short")
+    approved = db.query(Product).filter(
+        func.lower(Product.name) == name.lower(), Product.status == "approved").first()
+    if approved:
+        return approved
+    own_pending = db.query(Product).filter(
+        func.lower(Product.name) == name.lower(), Product.status == "pending",
+        Product.manufacturer_org_id == user.organization_id).first()
+    if own_pending:
+        return own_pending
+    data = body.model_dump()
+    data["name"] = name
+    p = Product(**data, manufacturer_org_id=user.organization_id,
+                created_by_user_id=user.id,
+                status="approved" if user.role == Role.super_admin else "pending")
+    db.add(p)
+    audit(db, user, "suggest_product", "product", None, name)
+    db.commit()
+    db.refresh(p)
+    return p
+
+
 @router.post("/products", response_model=ProductOut, status_code=201)
 def create_product(body: ProductIn, db: Session = Depends(get_db),
                    user: User = Depends(require_roles(Role.pharma_manager, Role.supplier_manager, Role.super_admin))):
-    p = Product(**body.model_dump(), manufacturer_org_id=user.organization_id)
+    p = Product(**body.model_dump(), manufacturer_org_id=user.organization_id,
+                created_by_user_id=user.id, status="approved")
     db.add(p)
     audit(db, user, "create_product", "product", None, body.name)
     db.commit()
@@ -55,8 +101,11 @@ def my_offers(db: Session = Depends(get_db),
 @router.post("/offers", response_model=OfferOut, status_code=201)
 def upsert_offer(body: OfferIn, db: Session = Depends(get_db),
                  user: User = Depends(require_roles(Role.pharma_manager, Role.supplier_manager))):
-    if not db.get(Product, body.product_id):
+    product = db.get(Product, body.product_id)
+    if not product:
         raise HTTPException(404, "Product not found")
+    if product.status != "approved":
+        raise HTTPException(400, "Product is pending admin approval")
     offer = db.query(SupplierOffer).filter(
         SupplierOffer.supplier_org_id == user.organization_id,
         SupplierOffer.product_id == body.product_id).first()
@@ -79,7 +128,8 @@ def marketplace_search(q: str = "", product_id: int | None = None, needed_qty: i
     query = db.query(SupplierOffer, Product, Organization).join(
         Product, SupplierOffer.product_id == Product.id).join(
         Organization, SupplierOffer.supplier_org_id == Organization.id).filter(
-        SupplierOffer.is_active.is_(True), Organization.status == "approved")
+        SupplierOffer.is_active.is_(True), Organization.status == "approved",
+        Product.status == "approved")
     if product_id:
         query = query.filter(SupplierOffer.product_id == product_id)
     if q:

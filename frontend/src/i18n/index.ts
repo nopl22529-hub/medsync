@@ -191,6 +191,18 @@ const en = {
   noForecasts: "No forecasts yet — run one from AI Insights.",
   predictedDemand: "Predicted demand",
   currentStock: "Current stock",
+
+  /* ---- product picker + admin product approvals ---- */
+  pickerSearch: "Search or add a product…",
+  pickerForecast: "Select product to forecast…",
+  pickerAddNew: "Add \"{{name}}\" as new item",
+  pickerPending: "Pending",
+  pickerPendingHint: "Submitted — pending admin approval. You can use it now.",
+  pickerNoMatches: "No matches — type a name to add it as a new item.",
+  pendingProducts: "Pending products",
+  noPendingProducts: "No pending product suggestions.",
+  approve: "Approve",
+  reject: "Reject",
 };
 
 const ar = {
@@ -371,6 +383,17 @@ const ar = {
   noForecasts: "لا توقعات بعد — شغّل واحدة من تحليلات الذكاء الاصطناعي.",
   predictedDemand: "الطلب المتوقع",
   currentStock: "المخزون الحالي",
+
+  pickerSearch: "ابحث أو أضف منتجًا…",
+  pickerForecast: "اختر منتجًا للتوقع…",
+  pickerAddNew: "إضافة \"{{name}}\" كعنصر جديد",
+  pickerPending: "قيد الاعتماد",
+  pickerPendingHint: "تم الإرسال — بانتظار اعتماد المشرف. يمكنك استخدامه الآن.",
+  pickerNoMatches: "لا توجد نتائج — اكتب اسمًا لإضافته كعنصر جديد.",
+  pendingProducts: "منتجات بانتظار الاعتماد",
+  noPendingProducts: "لا توجد اقتراحات منتجات معلّقة.",
+  approve: "اعتماد",
+  reject: "رفض",
 };
 
 i18n.use(initReactI18next).init({
