@@ -97,6 +97,7 @@ class User(Base):
     organization_id = Column(ForeignKey("organizations.id"), nullable=True, index=True)
     is_active = Column(Boolean, default=True, nullable=False)
     is_demo = Column(Boolean, default=False, nullable=False)
+    google_sub = Column(String(100), unique=True, nullable=True, index=True)
     created_at = Column(DateTime, default=now, nullable=False)
     updated_at = Column(DateTime, default=now, onupdate=now, nullable=False)
     organization = relationship("Organization", back_populates="users")

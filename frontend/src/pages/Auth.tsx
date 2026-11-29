@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { motion, useReducedMotion } from "framer-motion";
@@ -8,7 +8,60 @@ import { useAuth } from "../lib/auth";
 import { ErrorBox, Logo } from "../components/Layout";
 import { setLanguage } from "../i18n";
 
-const AUTH_VIDEO = "https://videos.pexels.com/video-files/13808077/13808077-hd_1920_1080_25fps.mp4";
+const AUTH_VIDEO = "https://videos.pexels.com/video-files/6997951/6997951-hd_1920_1080_25fps.mp4";
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
+
+/** "Continue with Google" via Google Identity Services. Hidden unless configured. */
+export function GoogleButton({ onError }: { onError: (msg: string) => void }) {
+  const { t } = useTranslation();
+  const { loginWithTokens } = useAuth();
+  const nav = useNavigate();
+  const btnRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!GOOGLE_CLIENT_ID) return;
+    const render = () => {
+      if (!window.google || !btnRef.current) return;
+      window.google.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: async (resp: { credential?: string }) => {
+          if (!resp.credential) { onError(t("googleFailed")); return; }
+          try {
+            const r = await api.post("/auth/google", { id_token: resp.credential });
+            await loginWithTokens(r.data.access_token, r.data.refresh_token);
+            nav(r.data.needs_org ? "/complete-registration" : "/dashboard");
+          } catch (ex) {
+            onError(apiError(ex));
+          }
+        },
+      });
+      window.google.accounts.id.renderButton(btnRef.current, {
+        theme: "filled_black",
+        size: "large",
+        width: 320,
+        text: "continue_with",
+      });
+    };
+    if (window.google) { render(); return; }
+    const script = document.createElement("script");
+    script.src = "https://accounts.google.com/gsi/client";
+    script.async = true;
+    script.onload = render;
+    document.head.appendChild(script);
+  }, [loginWithTokens, nav, onError, t]);
+
+  if (!GOOGLE_CLIENT_ID) return null;
+  return (
+    <div className="mt-6">
+      <div className="flex items-center gap-3" aria-hidden="true">
+        <span className="flex-1 h-px bg-mint/15" />
+        <span className="text-xs text-paper/45">{t("orDivider")}</span>
+        <span className="flex-1 h-px bg-mint/15" />
+      </div>
+      <div ref={btnRef} className="mt-4 flex justify-center" aria-label={t("continueGoogle")} />
+    </div>
+  );
+}
 const AUTH_POSTER = "https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?q=80&w=1920&auto=format&fit=crop";
 
 function Shell({ children }: { children: React.ReactNode }) {
@@ -19,7 +72,7 @@ function Shell({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen lg:grid lg:grid-cols-[1.05fr_1fr]">
       {/* Cinematic visual panel (desktop) */}
       <div className="relative hidden lg:block overflow-hidden" aria-hidden="true">
-        <video className="absolute inset-0 w-full h-full object-cover" src={AUTH_VIDEO} poster={AUTH_POSTER} autoPlay muted loop playsInline preload="metadata" />
+        <video className="absolute inset-0 w-full h-full object-cover video-vivid" src={AUTH_VIDEO} poster={AUTH_POSTER} autoPlay muted loop playsInline preload="metadata" />
         <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/55 to-ink/25" />
         <div className="absolute inset-0 bg-gradient-to-r from-transparent to-ink/40 rtl:bg-gradient-to-l" />
         <div className="relative h-full flex flex-col justify-between p-10 xl:p-14">
@@ -114,8 +167,8 @@ export function LoginPage() {
   const { t } = useTranslation();
   const { login } = useAuth();
   const nav = useNavigate();
-  const [email, setEmail] = useState("pharmacy1@medsync.demo");
-  const [password, setPassword] = useState("Demo1234!");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [showForgot, setShowForgot] = useState(false);
@@ -129,11 +182,6 @@ export function LoginPage() {
       <h2 className="font-display text-3xl font-bold mt-2">{t("authWelcome")}</h2>
       <p className="text-sm text-paper/55 mt-1.5">{t("authWelcomeSub")}</p>
 
-      <div className="glass-quiet rounded-2xl px-4 py-3 mt-5 flex items-start gap-2.5">
-        <Info size={15} className="text-teal-bright mt-0.5 shrink-0" aria-hidden="true" />
-        <p className="text-xs leading-relaxed text-paper/65">{t("demoAccounts")}</p>
-      </div>
-
       <form onSubmit={submit} className="mt-6 space-y-4">
         <div>
           <label className="label" htmlFor="login-email">{t("email")}</label>
@@ -143,6 +191,8 @@ export function LoginPage() {
         {err && <ErrorBox text={err} />}
         <button className="btn-primary w-full justify-center !py-3" disabled={busy}>{busy ? "…" : t("login")}</button>
       </form>
+
+      <GoogleButton onError={setErr} />
 
       <button type="button" className="text-sm text-teal-bright font-medium mt-4 hover:underline" onClick={() => setShowForgot((v) => !v)} aria-expanded={showForgot}>
         {t("forgotPassword")}
@@ -257,6 +307,8 @@ export function RegisterPage() {
         {err && <ErrorBox text={err} />}
         <button className="btn-primary w-full justify-center !py-3" disabled={busy}>{busy ? "…" : t("register")}</button>
       </form>
+
+      <GoogleButton onError={setErr} />
 
       <p className="text-sm mt-6 text-paper/55">
         {t("haveAccount")}{" "}

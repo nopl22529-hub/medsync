@@ -120,7 +120,7 @@ export function AiPage() {
   return (
     <div className="space-y-5">
       <PageHead eyebrow={t("ai")} title={t("ai")} sub={t("descAi")} />
-      <WarnBox text={t("simulatedNote")} />
+      <WarnBox text={t("baselineNote")} />
       {err && <ErrorBox text={err} />}{msg && <SuccessBox text={msg} />}
       <div className="card flex gap-3 flex-wrap">
         <select className="input flex-1 min-w-52" value={pid} onChange={(e) => setPid(e.target.value)} aria-label="Product to forecast"><option value="">Select product to forecast…</option>{products.map((p) => <option key={s(p.id)} value={s(p.id)}>{s(p.name)}</option>)}</select>
@@ -133,7 +133,7 @@ export function AiPage() {
             <span>Product #{s(p.product_id)} · demand <strong className="text-paper">{s(p.predicted_demand)}</strong> vs stock {s(p.current_stock)} · risk</span>
             <span className={`badge ${s(p.shortage_risk) === "high" ? "bg-red-500/15 text-red-200 border border-red-400/30" : s(p.shortage_risk) === "medium" ? "bg-amber-400/15 text-amber-200 border border-amber-300/25" : "bg-teal-bright/15 text-mint border border-teal-bright/30"}`}>{s(p.shortage_risk)}</span>
             <span>· order {s(p.recommended_order_qty)}</span>
-            {Boolean(p.is_simulated) && <span className="badge bg-amber-400/15 text-amber-200 border border-amber-300/25">simulated</span>}
+
           </div>))}
       </div>
       <div className="card"><h2 className="font-display font-semibold text-paper mb-2">Redistribution suggestions (approval required)</h2>
@@ -187,7 +187,7 @@ export function AdminPage() {
         <div className="card overflow-x-auto"><table className="tbl min-w-[600px]">
           <thead><tr><th>Name</th><th>Type</th><th>City</th><th>Status</th><th>Actions</th></tr></thead>
           <tbody>{rows.map((o) => <tr key={s(o.id)}>
-            <td className="font-medium text-paper">{s(o.name)}{Boolean(o.is_demo) && <span className="badge bg-amber-400/15 text-amber-200 border border-amber-300/25 ms-1">demo</span>}</td>
+            <td className="font-medium text-paper">{s(o.name)}</td>
             <td>{s(o.type)}</td><td>{s(o.city)}</td>
             <td><span className={`badge ${statusBadge(s(o.status))}`}>{s(o.status)}</span></td>
             <td>{s(o.status) === "pending" && <span className="flex gap-2"><button className="btn-primary !py-1 !px-3" onClick={() => act(o.id, "approve")}>Approve</button><button className="btn-ghost !py-1 !px-3" onClick={() => act(o.id, "reject")}>Reject</button></span>}</td>
@@ -215,7 +215,7 @@ export function ProfilePage() {
         <div className="text-sm space-y-0.5">
           <div className="font-display font-semibold text-paper text-base">{user?.full_name}</div>
           <div className="text-paper/65">{user?.email}</div>
-          <div className="text-paper/45 capitalize">{s(user?.role).replaceAll("_", " ")}{user?.is_demo ? " · demo account" : ""}</div>
+          <div className="text-paper/45 capitalize">{s(user?.role).replaceAll("_", " ")}</div>
         </div>
       </div>
       {org && <form onSubmit={saveOrg} className="card space-y-3"><h2 className="font-display font-semibold text-paper">Organization</h2>

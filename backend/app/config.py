@@ -12,7 +12,8 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 60
     refresh_token_expire_days: int = 7
     cors_origins: str = "*" if _ON_VERCEL else "http://localhost:5173"
-    seed_demo: bool = True
+    seed_demo: bool = False
+    google_client_id: str = ""
 
     class Config:
         env_file = ".env"

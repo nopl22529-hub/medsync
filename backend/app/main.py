@@ -7,10 +7,10 @@ from .routers import admin, auth, blood, catalog, insights, inventory, orders
 from .seed import seed
 
 app = FastAPI(title="MedSync API — Better Care, In Sync",
-              description="AI-powered healthcare supply ecosystem MVP. Demo data is simulated; "
+              description="AI-powered healthcare supply ecosystem. "
                           "AI forecasts are baseline estimates requiring human approval. "
                           "Blood is never auto-allocated.",
-              version="0.1.0")
+              version="1.0.0")
 
 app.add_middleware(CORSMiddleware,
                    allow_origins=[o.strip() for o in settings.cors_origins.split(",")],
@@ -30,7 +30,7 @@ def startup():
 
 @app.get("/health", tags=["system"])
 def health():
-    return {"status": "ok", "service": "medsync-api", "version": "0.1.0"}
+    return {"status": "ok", "service": "medsync-api", "version": "1.0.0"}
 
 
 for r in (auth.router, admin.router, catalog.router, inventory.router,

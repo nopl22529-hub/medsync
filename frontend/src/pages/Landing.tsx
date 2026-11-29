@@ -11,9 +11,9 @@ import { useAuth } from "../lib/auth";
 import { setLanguage } from "../i18n";
 import { Logo } from "../components/Layout";
 
-const HERO_VIDEO = "https://videos.pexels.com/video-files/13808077/13808077-hd_1920_1080_25fps.mp4";
-const HOLO_VIDEO = "https://videos.pexels.com/video-files/12645675/12645675-sd_960_506_30fps.mp4";
-const CTA_VIDEO = "https://videos.pexels.com/video-files/6630467/6630467-sd_960_506_25fps.mp4";
+const HERO_VIDEO = "https://videos.pexels.com/video-files/6997951/6997951-hd_1920_1080_25fps.mp4";
+const HOLO_VIDEO = "https://videos.pexels.com/video-files/3192916/3192916-hd_1920_1080_24fps.mp4";
+const CTA_VIDEO = "https://videos.pexels.com/video-files/9244192/9244192-hd_1920_1080_25fps.mp4";
 const IMG_HERO_POSTER = "https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?q=80&w=1920&auto=format&fit=crop";
 const IMG_INTRO = "https://images.unsplash.com/photo-1579684385127-1ef15d508118?q=80&w=1920&auto=format&fit=crop";
 const IMG_SURGERY = "https://images.unsplash.com/photo-1551601651-2a8555f1a136?q=80&w=1920&auto=format&fit=crop";
@@ -192,7 +192,7 @@ export default function LandingPage() {
       <section ref={heroRef} className="relative min-h-[100svh] flex items-end sm:items-center overflow-hidden" aria-label={t("heroEyebrow")}>
         <motion.div className="absolute inset-0" style={{ y: heroY }} aria-hidden="true">
           <video
-            className="w-full h-full object-cover"
+            className="w-full h-full object-cover video-vivid"
             src={HERO_VIDEO}
             poster={IMG_HERO_POSTER}
             autoPlay muted loop playsInline preload="metadata"
@@ -372,7 +372,7 @@ export default function LandingPage() {
             {/* AI — video-backed tile */}
             <Reveal delay={0.05}>
               <article className="relative h-full rounded-2xl overflow-hidden border border-mint/15 min-h-64">
-                <video className="absolute inset-0 w-full h-full object-cover" src={HOLO_VIDEO} poster={IMG_HERO_POSTER} autoPlay muted loop playsInline preload="metadata" aria-hidden="true" />
+                <video className="absolute inset-0 w-full h-full object-cover video-vivid" src={HOLO_VIDEO} poster={IMG_HERO_POSTER} autoPlay muted loop playsInline preload="metadata" aria-hidden="true" />
                 <div className="absolute inset-0 bg-gradient-to-t from-ink/95 via-ink/55 to-ink/20" aria-hidden="true" />
                 <div className="relative p-6 sm:p-7 flex flex-col justify-end h-full">
                   <BarChart3 size={22} className="text-teal-bright" aria-hidden="true" />
@@ -513,7 +513,7 @@ export default function LandingPage() {
 
       {/* ================= FINAL CTA ================= */}
       <section className="relative py-24 sm:py-32 overflow-hidden" aria-label={t("ctaTitle")}>
-        <video className="absolute inset-0 w-full h-full object-cover" src={CTA_VIDEO} poster={IMG_INTRO} autoPlay muted loop playsInline preload="metadata" aria-hidden="true" />
+        <video className="absolute inset-0 w-full h-full object-cover video-vivid" src={CTA_VIDEO} poster={IMG_INTRO} autoPlay muted loop playsInline preload="metadata" aria-hidden="true" />
         <div className="absolute inset-0 bg-gradient-to-b from-ink via-ink/70 to-ink" aria-hidden="true" />
         <div className="relative max-w-shell mx-auto px-4 sm:px-6 lg:px-8 text-center">
           <Reveal>

@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
-import { Activity, AlertTriangle, Bell, Boxes, BrainCircuit, ClipboardList, Droplets, Inbox, Languages, LayoutDashboard, Loader2, LogOut, Package, ShieldCheck, Store, UserCircle } from "lucide-react";
+import { AlertTriangle, Bell, Boxes, BrainCircuit, ClipboardList, Droplets, Inbox, Languages, LayoutDashboard, Loader2, LogOut, Package, ShieldCheck, Store, UserCircle } from "lucide-react";
+import Logo from "./Logo";
+
+export { default as Logo } from "./Logo";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { motion, useReducedMotion } from "framer-motion";
@@ -20,19 +23,8 @@ const NAV: { to: string; key: string; icon: typeof LayoutDashboard; roles: strin
   { to: "/profile", key: "profile", icon: UserCircle, roles: ["*"] },
 ];
 
-export function Logo({ compact = false }: { compact?: boolean }) {
-  return (
-    <span className="inline-flex items-center gap-2.5">
-      <span className="grid place-items-center w-9 h-9 rounded-xl bg-gradient-to-br from-teal-bright to-teal-brand shadow-glass-sm shrink-0" aria-hidden="true">
-        <Activity size={18} className="text-paper" />
-      </span>
-      {!compact && (
-        <span className="font-display text-xl font-bold tracking-tight text-paper">
-          Med<span className="text-teal-bright">Sync</span>
-        </span>
-      )}
-    </span>
-  );
+function BrandLogo({ compact = false }: { compact?: boolean }) {
+  return <Logo size={36} showWordmark={!compact} />;
 }
 
 export default function Layout() {
@@ -85,9 +77,8 @@ export default function Layout() {
       {/* ---------- Desktop sidebar ---------- */}
       <aside className="hidden lg:flex w-72 shrink-0 flex-col sticky top-0 h-screen glass-strong !border-y-0 !border-s-0 rounded-none z-20" aria-label={t("menu")}>
         <div className="p-6 pb-4">
-          <Link to="/" aria-label={t("home")}><Logo /></Link>
+          <Link to="/" aria-label={t("home")}><BrandLogo /></Link>
           <p className="text-xs text-paper/45 mt-2">{t("tagline")}</p>
-          {user?.is_demo && <span className="badge bg-amber-400/15 text-amber-200 border border-amber-300/25 mt-3">{t("demo")}</span>}
         </div>
         <nav className="flex-1 px-4 space-y-1 overflow-y-auto" aria-label={t("menu")}>
           {items.map((n) => (
@@ -135,9 +126,8 @@ export default function Layout() {
         {/* Topbar */}
         <header className="sticky top-0 z-30 glass-strong !border-x-0 !border-t-0">
           <div className="flex items-center gap-3 px-4 sm:px-6 lg:px-8 h-16 max-w-shell mx-auto w-full">
-            <span className="lg:hidden"><Link to="/" aria-label={t("home")}><Logo compact /></Link></span>
+            <span className="lg:hidden"><Link to="/" aria-label={t("home")}><BrandLogo compact /></Link></span>
             <h1 className="font-display text-base sm:text-lg font-semibold text-paper truncate flex-1">{pageTitle}</h1>
-            {user?.is_demo && <span className="badge bg-amber-400/15 text-amber-200 border border-amber-300/25 hidden md:inline-flex">{t("demo")}</span>}
             <span className="hidden sm:inline-flex">{langBtn}</span>
             {bell}
             <div className="hidden md:flex items-center gap-2.5 ps-1">

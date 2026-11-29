@@ -1,10 +1,17 @@
+import json
+import secrets
+import urllib.error
+import urllib.parse
+import urllib.request
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from ..config import settings
 from ..database import get_db
-from ..deps import audit, current_user
+from ..deps import audit, authenticated_user, current_user
 from ..models import Organization, OrgStatus, OrgType, Role, User
-from ..schemas import Login, PasswordChange, RefreshIn, RegisterOrg, TokenOut, UserOut
+from ..schemas import CompleteOrg, GoogleIn, GoogleOut, Login, PasswordChange, RefreshIn, RegisterOrg, TokenOut, UserOut
 from ..security import access_token, decode_token, hash_password, refresh_token, verify_password
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -59,8 +66,88 @@ def refresh(body: RefreshIn, db: Session = Depends(get_db)):
     return TokenOut(access_token=access_token(uid), refresh_token=refresh_token(uid))
 
 
+def _verify_google_id_token(id_token: str) -> dict:
+    """Verify a Google ID token via Google's tokeninfo endpoint (no new deps)."""
+    if not settings.google_client_id:
+        raise HTTPException(503, "Google sign-in is not configured")
+    url = "https://oauth2.googleapis.com/tokeninfo?id_token=" + urllib.parse.quote(id_token)
+    try:
+        with urllib.request.urlopen(url, timeout=5) as resp:
+            if resp.status != 200:
+                raise HTTPException(401, "Invalid Google token")
+            info = json.loads(resp.read().decode("utf-8"))
+    except HTTPException:
+        raise
+    except (urllib.error.URLError, ValueError, TimeoutError):
+        raise HTTPException(401, "Invalid Google token")
+    if info.get("aud") != settings.google_client_id:
+        raise HTTPException(401, "Invalid Google token")
+    if info.get("email_verified") not in ("true", True):
+        raise HTTPException(401, "Google email is not verified")
+    if not info.get("email") or not info.get("sub"):
+        raise HTTPException(401, "Invalid Google token")
+    return info
+
+
+@router.post("/google", response_model=GoogleOut)
+def google_login(body: GoogleIn, db: Session = Depends(get_db)):
+    info = _verify_google_id_token(body.id_token)
+    sub, email = info["sub"], info["email"].lower()
+    name = info.get("name") or email.split("@")[0]
+
+    user = db.query(User).filter(User.google_sub == sub).first()
+    if user is None:
+        user = db.query(User).filter(User.email == email).first()
+        if user is not None:
+            user.google_sub = sub  # link Google identity to the existing account
+    if user is None:
+        has_super_admin = db.query(User).filter(User.role == Role.super_admin).first() is not None
+        user = User(
+            email=email,
+            hashed_password=hash_password(secrets.token_urlsafe(32)),
+            full_name=name,
+            # First-ever account bootstraps the platform as Super Admin;
+            # everyone else completes organization onboarding next.
+            role=Role.hospital_admin if has_super_admin else Role.super_admin,
+            organization_id=None,
+            is_demo=False,
+            google_sub=sub,
+        )
+        db.add(user)
+        db.flush()
+    if not user.is_active:
+        raise HTTPException(401, "User not found or inactive")
+    if user.role != Role.super_admin and user.organization and user.organization.status != OrgStatus.approved:
+        raise HTTPException(403, f"Organization status is '{user.organization.status.value}'. Awaiting Super Admin approval.")
+    needs_org = user.role != Role.super_admin and user.organization_id is None
+    audit(db, user, "google_login", "user", user.id)
+    db.commit()
+    return GoogleOut(access_token=access_token(user.id), refresh_token=refresh_token(user.id),
+                     needs_org=needs_org)
+
+
+@router.post("/complete-registration", response_model=UserOut)
+def complete_registration(body: CompleteOrg, user: User = Depends(authenticated_user), db: Session = Depends(get_db)):
+    if user.role == Role.super_admin or user.organization_id is not None:
+        raise HTTPException(400, "This account already has an organization")
+    if body.license_no and db.query(Organization).filter(Organization.license_no == body.license_no).first():
+        raise HTTPException(400, "License number already registered")
+    org = Organization(name=body.organization_name, type=body.organization_type,
+                       status=OrgStatus.pending, license_no=body.license_no,
+                       email=user.email, city=body.city, phone=body.phone)
+    db.add(org)
+    db.flush()
+    user.organization_id = org.id
+    user.role = ROLE_BY_ORG[body.organization_type]
+    audit(db, user, "complete_registration", "organization", org.id,
+          "Org attached after Google sign-in, awaiting Super Admin approval")
+    db.commit()
+    db.refresh(user)
+    return user
+
+
 @router.get("/me", response_model=UserOut)
-def me(user: User = Depends(current_user)):
+def me(user: User = Depends(authenticated_user)):
     return user
 
 

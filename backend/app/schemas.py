@@ -32,6 +32,25 @@ class RefreshIn(BaseModel):
     refresh_token: str
 
 
+class GoogleIn(BaseModel):
+    id_token: str
+
+
+class GoogleOut(BaseModel):
+    access_token: str
+    refresh_token: str
+    token_type: str = "bearer"
+    needs_org: bool = False
+
+
+class CompleteOrg(BaseModel):
+    organization_name: str = Field(min_length=2, max_length=200)
+    organization_type: OrgType
+    license_no: Optional[str] = None
+    city: Optional[str] = None
+    phone: Optional[str] = None
+
+
 class PasswordChange(BaseModel):
     current_password: str
     new_password: str = Field(min_length=8, max_length=128)

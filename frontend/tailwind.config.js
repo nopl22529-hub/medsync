@@ -4,29 +4,31 @@ export default {
   theme: {
     extend: {
       colors: {
-        // MedSync cinematic dark-luxury palette
-        ink: "#071A1D",        // Deep Black Green — page base
-        deep: "#0D3033",       // Dark Teal — raised surfaces
-        mint: "#B2E4D5",       // Mint Accent
-        paper: "#F5FAF9",      // White
+        // MedSync v1.0 identity — navy + vivid teal, derived from the logo
+        ink: "#04122B",        // Page base (deep navy)
+        deep: "#071A3D",       // Surface
+        raised: "#0A2F6B",     // Raised surface / logo navy
+        mint: "#7FE7DC",       // Mint highlight
+        paper: "#F2F7FF",      // Primary text
+        muted: "#9FB3D9",      // Muted text
         teal: {
-          brand: "#14676A",    // Primary Teal (legacy name)
-          light: "#20B8B0",    // Bright Teal (legacy name)
-          primary: "#14676A",
-          bright: "#20B8B0",
+          brand: "#00B4A6",    // Primary vivid teal (legacy name)
+          light: "#14C8CC",    // Bright accent (legacy name)
+          primary: "#00B4A6",
+          bright: "#14C8CC",
         },
-        cyan: { brand: "#20B8B0" }, // legacy name -> Bright Teal
-        // Legacy navy remapped onto the new palette so old classes never break
-        navy: { 900: "#071A1D", 800: "#0D3033", 700: "#14676A" },
+        cyan: { brand: "#14C8CC" }, // legacy name -> Bright accent
+        // Legacy navy names mapped onto the v1.0 navy scale
+        navy: { 900: "#04122B", 800: "#071A3D", 700: "#0A2F6B" },
       },
       fontFamily: {
         sans: ["Inter", "IBM Plex Sans Arabic", "system-ui", "sans-serif"],
         display: ["Space Grotesk", "IBM Plex Sans Arabic", "Inter", "sans-serif"],
       },
       boxShadow: {
-        glass: "0 18px 50px -18px rgba(0,0,0,0.65), inset 0 1px 0 rgba(178,228,213,0.08)",
-        "glass-sm": "0 8px 28px -10px rgba(0,0,0,0.55), inset 0 1px 0 rgba(178,228,213,0.07)",
-        lift: "0 24px 60px -20px rgba(0,0,0,0.7)",
+        glass: "0 12px 36px -16px rgba(0,0,0,0.55)",
+        "glass-sm": "0 6px 20px -8px rgba(0,0,0,0.5)",
+        lift: "0 20px 48px -20px rgba(0,0,0,0.6)",
       },
       maxWidth: { shell: "1400px" },
     },

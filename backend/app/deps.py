@@ -9,13 +9,23 @@ from .security import decode_token
 oauth2 = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
 
 
-def current_user(token: str = Depends(oauth2), db: Session = Depends(get_db)) -> User:
+def authenticated_user(token: str = Depends(oauth2), db: Session = Depends(get_db)) -> User:
+    """Token-valid, active user — no organization-approval gate.
+
+    Used by /auth/me and /auth/complete-registration so a Google sign-in
+    user who has not attached an organization yet can still identify
+    themselves and finish onboarding.
+    """
     uid = decode_token(token, "access")
     if uid is None:
         raise HTTPException(401, "Invalid or expired token")
     user = db.get(User, uid)
     if not user or not user.is_active:
         raise HTTPException(401, "User not found or inactive")
+    return user
+
+
+def current_user(user: User = Depends(authenticated_user)) -> User:
     if user.role != Role.super_admin:
         org = user.organization
         if org is None or org.status != OrgStatus.approved:

@@ -3,6 +3,7 @@ import os
 
 os.environ["DATABASE_URL"] = "sqlite:///./test_medsync.db"
 os.environ["SECRET_KEY"] = "test-secret"
+os.environ["SEED_DEMO"] = "true"  # tests run against the seeded demo dataset
 
 import pytest
 from fastapi.testclient import TestClient

@@ -75,7 +75,7 @@ export function DashboardPage() {
       </div>
       <div className="card">
         <h2 className="font-display font-semibold text-paper">{t("demandVsStock")}</h2>
-        <p className="text-xs text-paper/45 mt-1">{t("simulatedNote")}</p>
+        <p className="text-xs text-paper/45 mt-1">{t("baselineNote")}</p>
         {chart.length === 0 ? <p className="text-sm text-paper/50 mt-4">{t("noForecasts")}</p> : (
           <div className="h-64 mt-4"><ResponsiveContainer width="100%" height="100%">
             <BarChart data={chart}>
@@ -83,12 +83,12 @@ export function DashboardPage() {
               <XAxis dataKey="name" tick={{ fill: "rgba(245,250,249,0.55)", fontSize: 12 }} axisLine={{ stroke: "rgba(178,228,213,0.15)" }} tickLine={false} />
               <YAxis tick={{ fill: "rgba(245,250,249,0.55)", fontSize: 12 }} axisLine={false} tickLine={false} />
               <Tooltip
-                contentStyle={{ background: "#0D3033", border: "1px solid rgba(178,228,213,0.25)", borderRadius: 12, color: "#F5FAF9" }}
-                labelStyle={{ color: "#B2E4D5" }}
+                contentStyle={{ background: "#071A3D", border: "1px solid rgba(127,231,220,0.25)", borderRadius: 12, color: "#F2F7FF" }}
+                labelStyle={{ color: "#7FE7DC" }}
                 cursor={{ fill: "rgba(32,184,176,0.07)" }}
               />
-              <Bar dataKey="demand" fill="#20B8B0" name={t("predictedDemand")} radius={[6, 6, 0, 0]} />
-              <Bar dataKey="stock" fill="#14676A" name={t("currentStock")} radius={[6, 6, 0, 0]} />
+              <Bar dataKey="demand" fill="#14C8CC" name={t("predictedDemand")} radius={[6, 6, 0, 0]} />
+              <Bar dataKey="stock" fill="#00B4A6" name={t("currentStock")} radius={[6, 6, 0, 0]} />
             </BarChart></ResponsiveContainer></div>
         )}
       </div>
@@ -134,7 +134,7 @@ export function InventoryPage() {
           <thead><tr><th>Product</th><th>Batch</th><th>Qty</th><th>Reorder</th><th>Expiry</th><th>Actions</th></tr></thead>
           <tbody>{rows.map((r) => (
             <tr key={s(r.id)}>
-              <td className="font-medium text-paper">{nameOf(r.product_id)}{Boolean(r.is_demo) && <span className="badge bg-amber-400/15 text-amber-200 border border-amber-300/25 ms-2">demo</span>}</td>
+              <td className="font-medium text-paper">{nameOf(r.product_id)}</td>
               <td>{s(r.batch_number)}</td>
               <td>{Number(r.quantity) <= Number(r.reorder_level) ? <span className="badge bg-red-500/15 text-red-200 border border-red-400/30">{s(r.quantity)} low</span> : s(r.quantity)}</td>
               <td>{s(r.reorder_level)}</td><td>{s(r.expiry_date) || "—"}</td>
@@ -262,7 +262,7 @@ export function OrdersPage() {
         <div className="card overflow-x-auto"><table className="tbl min-w-[640px]">
           <thead><tr><th>#</th><th>Buyer</th><th>Supplier</th><th>Total</th><th>Status</th><th>Actions</th></tr></thead>
           <tbody>{rows.map((o) => <tr key={s(o.id)}>
-            <td className="font-medium text-paper">{s(o.id)}{Boolean(o.is_demo) && <span className="badge bg-amber-400/15 text-amber-200 border border-amber-300/25 ms-1">demo</span>}</td>
+            <td className="font-medium text-paper">{s(o.id)}</td>
             <td>Org {s(o.buyer_org_id)}</td><td>Org {s(o.supplier_org_id)}</td><td>{s(o.total_amount)}</td>
             <td><span className={`badge ${statusBadge(s(o.status))}`}>{s(o.status)}</span></td>
             <td><span className="flex flex-wrap gap-2">{nextFor(o).map(([st, label]) => <button key={st} className="btn-ghost !py-1 !px-3" onClick={() => setStatus(o.id, st)}>{label}</button>)}

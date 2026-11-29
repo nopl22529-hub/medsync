@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="cross" gradientUnits="userSpaceOnUse" x1="10" y1="10" x2="54" y2="54">
+      <stop offset="0%" stop-color="#0A2F6B"/>
+      <stop offset="55%" stop-color="#00B4A6"/>
+      <stop offset="100%" stop-color="#14C8CC"/>
+    </linearGradient>
+    <linearGradient id="swoosh" gradientUnits="userSpaceOnUse" x1="6" y1="50" x2="58" y2="14">
+      <stop offset="0%" stop-color="#14C8CC"/>
+      <stop offset="100%" stop-color="#7FE7DC"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="#04122B"/>
+  <ellipse cx="32" cy="32" rx="27" ry="11.5" transform="rotate(-24 32 32)" fill="none" stroke="url(#swoosh)" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="96 34" stroke-dashoffset="-14"/>
+  <rect x="24" y="9" width="16" height="46" rx="6" fill="url(#cross)"/>
+  <rect x="9" y="24" width="46" height="16" rx="6" fill="url(#cross)"/>
+  <polyline points="11,32 24,32 28,24.5 33,40 37,27.5 40,32 53,32" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
