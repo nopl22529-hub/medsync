@@ -1,9 +1,18 @@
 from datetime import date
 from typing import Optional
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
 
 from .models import BloodRequestStatus, OrderStatus, OrgStatus, OrgType, Role, TransferStatus
+
+
+def _blank_to_none(v):
+    # Optional text fields arrive as "" from HTML forms. Storing "" in the
+    # unique license_no column makes every second blank-license registration
+    # fail with an unhandled IntegrityError (HTTP 500); NULLs never collide.
+    if isinstance(v, str):
+        return v.strip() or None
+    return v
 
 
 class RegisterOrg(BaseModel):
@@ -15,6 +24,11 @@ class RegisterOrg(BaseModel):
     full_name: str = Field(min_length=2, max_length=200)
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
+
+    @field_validator("license_no", "city", "phone", mode="before")
+    @classmethod
+    def _normalize_optional(cls, v):
+        return _blank_to_none(v)
 
 
 class Login(BaseModel):
@@ -49,6 +63,11 @@ class CompleteOrg(BaseModel):
     license_no: Optional[str] = None
     city: Optional[str] = None
     phone: Optional[str] = None
+
+    @field_validator("license_no", "city", "phone", mode="before")
+    @classmethod
+    def _normalize_optional(cls, v):
+        return _blank_to_none(v)
 
 
 class PasswordChange(BaseModel):

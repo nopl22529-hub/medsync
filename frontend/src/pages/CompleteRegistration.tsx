@@ -34,7 +34,8 @@ export default function CompleteRegistrationPage() {
 
   async function submit(e: FormEvent) {
     e.preventDefault(); setBusy(true); setErr("");
-    try { await api.post("/auth/complete-registration", form); setDone(true); }
+    const payload = { ...form, license_no: form.license_no.trim() || null, city: form.city.trim() || null, phone: form.phone.trim() || null };
+    try { await api.post("/auth/complete-registration", payload); setDone(true); }
     catch (ex) { setErr(apiError(ex)); } finally { setBusy(false); }
   }
 

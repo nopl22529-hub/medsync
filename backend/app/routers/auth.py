@@ -5,6 +5,7 @@ import urllib.parse
 import urllib.request
 
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..config import settings
@@ -35,13 +36,21 @@ def register(body: RegisterOrg, db: Session = Depends(get_db)):
                        status=OrgStatus.pending, license_no=body.license_no,
                        email=body.email, city=body.city, phone=body.phone)
     db.add(org)
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(400, "License number already registered")
     user = User(email=body.email, hashed_password=hash_password(body.password),
                 full_name=body.full_name, role=ROLE_BY_ORG[body.organization_type],
                 organization_id=org.id)
     db.add(user)
     audit(db, user, "register", "organization", org.id, "Org registered, awaiting Super Admin approval")
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(400, "Email or license number already registered")
     db.refresh(user)
     return user
 
@@ -136,12 +145,20 @@ def complete_registration(body: CompleteOrg, user: User = Depends(authenticated_
                        status=OrgStatus.pending, license_no=body.license_no,
                        email=user.email, city=body.city, phone=body.phone)
     db.add(org)
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(400, "License number already registered")
     user.organization_id = org.id
     user.role = ROLE_BY_ORG[body.organization_type]
     audit(db, user, "complete_registration", "organization", org.id,
           "Org attached after Google sign-in, awaiting Super Admin approval")
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(400, "License number already registered")
     db.refresh(user)
     return user
 

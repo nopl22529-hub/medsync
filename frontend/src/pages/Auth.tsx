@@ -228,7 +228,10 @@ export function RegisterPage() {
   const set = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
   async function submit(e: FormEvent) {
     e.preventDefault(); setBusy(true); setErr("");
-    try { await api.post("/auth/register", form); setDone(true); } catch (ex) { setErr(apiError(ex)); } finally { setBusy(false); }
+    // Send null (not "") for blank optional fields: "" in the unique
+    // license_no column made later blank-license registrations fail.
+    const payload = { ...form, license_no: form.license_no.trim() || null, city: form.city.trim() || null, phone: form.phone.trim() || null };
+    try { await api.post("/auth/register", payload); setDone(true); } catch (ex) { setErr(apiError(ex)); } finally { setBusy(false); }
   }
   if (done)
     return (
