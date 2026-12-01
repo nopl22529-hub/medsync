@@ -6,10 +6,10 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from ..deps import audit, current_user
 from ..models import (
-    Delivery, InventoryItem, OrderItem, OrderStatus, PurchaseOrder, Role,
-    StockMovement, SupplierOffer, SupplierRating, User,
+    Delivery, InventoryItem, OrderItem, OrderStatus, Organization, PurchaseOrder,
+    Role, StockMovement, SupplierOffer, SupplierRating, User,
 )
-from ..schemas import OrderIn, OrderOut, OrderStatusIn, RatingIn
+from ..schemas import OrderIn, OrderOut, OrderStatusIn, OrgContactOut, RatingIn
 from ..services import notify
 
 router = APIRouter(prefix="/orders", tags=["orders"])
@@ -26,13 +26,28 @@ def _visible(db: Session, user: User, order_id: int) -> PurchaseOrder:
     return order
 
 
+def _counterparty(db: Session, order: PurchaseOrder, user: User) -> Organization | None:
+    """The other side of the order from the caller's perspective:
+    buyer sees the supplier, supplier sees the buyer."""
+    other_id = order.supplier_org_id if user.organization_id == order.buyer_org_id else order.buyer_org_id
+    return db.get(Organization, other_id)
+
+
+def _order_out(db: Session, order: PurchaseOrder, user: User) -> OrderOut:
+    out = OrderOut.model_validate(order)
+    other = _counterparty(db, order, user)
+    out.counterparty = OrgContactOut.model_validate(other) if other else None
+    return out
+
+
 @router.get("", response_model=list[OrderOut])
 def list_orders(db: Session = Depends(get_db), user: User = Depends(current_user)):
     q = db.query(PurchaseOrder)
     if user.role != Role.super_admin:
         q = q.filter((PurchaseOrder.buyer_org_id == user.organization_id)
                      | (PurchaseOrder.supplier_org_id == user.organization_id))
-    return q.order_by(PurchaseOrder.created_at.desc()).limit(200).all()
+    orders = q.order_by(PurchaseOrder.created_at.desc()).limit(200).all()
+    return [_order_out(db, o, user) for o in orders]
 
 
 @router.post("", response_model=OrderOut, status_code=201)
@@ -63,7 +78,7 @@ def create_order(body: OrderIn, db: Session = Depends(get_db), user: User = Depe
     audit(db, user, "create_order", "purchase_order", order.id)
     db.commit()
     db.refresh(order)
-    return order
+    return _order_out(db, order, user)
 
 
 @router.get("/{order_id}")
@@ -71,8 +86,10 @@ def get_order(order_id: int, db: Session = Depends(get_db), user: User = Depends
     order = _visible(db, user, order_id)
     items = db.query(OrderItem).filter(OrderItem.order_id == order.id).all()
     delivery = db.query(Delivery).filter(Delivery.order_id == order.id).first()
+    other = _counterparty(db, order, user)
     return {"id": order.id, "buyer_org_id": order.buyer_org_id, "supplier_org_id": order.supplier_org_id,
             "status": order.status.value, "total_amount": order.total_amount, "notes": order.notes,
+            "counterparty": (OrgContactOut.model_validate(other).model_dump(mode="json") if other else None),
             "items": [{"product_id": i.product_id, "quantity": i.quantity, "unit_price": i.unit_price} for i in items],
             "delivery": ({"status": delivery.status, "tracking_note": delivery.tracking_note} if delivery else None)}
 
@@ -128,7 +145,7 @@ def set_status(order_id: int, body: OrderStatusIn, db: Session = Depends(get_db)
     audit(db, user, f"order_{body.status.value}", "purchase_order", order.id)
     db.commit()
     db.refresh(order)
-    return order
+    return _order_out(db, order, user)
 
 
 @router.post("/{order_id}/rate")

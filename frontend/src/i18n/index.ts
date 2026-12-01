@@ -6,7 +6,7 @@ const en = {
   login: "Sign in", register: "Register organization", email: "Email", password: "Password",
   fullName: "Full name", orgName: "Organization name", orgType: "Organization type",
   dashboard: "Dashboard", inventory: "Inventory", marketplace: "Marketplace", orders: "Orders",
-  blood: "Blood Bank", ai: "AI Insights", notifications: "Notifications", admin: "Approvals",
+  blood: "Blood Bank", ai: "AI Insights", notifications: "Notifications", messages: "Messages", admin: "Approvals",
   products: "Products & Offers", profile: "Profile", logout: "Sign out",
   lowStock: "Low stock", expiring: "Expiring soon", activeOrders: "Active orders",
   inventoryValue: "Inventory value",
@@ -205,6 +205,19 @@ const en = {
   noPendingProducts: "No pending product suggestions.",
   approve: "Approve",
   reject: "Reject",
+
+  /* ---- messaging ---- */
+  descMessages: "Chat with partner organizations about orders and offers.",
+  message: "Message",
+  send: "Send",
+  typeMessage: "Type a message…",
+  noConversations: "No conversations yet. Message a supplier from the Marketplace or from an order.",
+  noMessages: "No messages yet — say hello.",
+  selectConversation: "Select a conversation to start chatting.",
+  contact: "Contact",
+  you: "You",
+  back: "Back",
+  unreadMessages: "Unread messages",
 };
 
 const ar = {
@@ -212,7 +225,7 @@ const ar = {
   login: "تسجيل الدخول", register: "تسجيل منظمة", email: "البريد الإلكتروني", password: "كلمة المرور",
   fullName: "الاسم الكامل", orgName: "اسم المنظمة", orgType: "نوع المنظمة",
   dashboard: "لوحة التحكم", inventory: "المخزون", marketplace: "السوق", orders: "الطلبات",
-  blood: "بنك الدم", ai: "تحليلات الذكاء الاصطناعي", notifications: "الإشعارات", admin: "الاعتمادات",
+  blood: "بنك الدم", ai: "تحليلات الذكاء الاصطناعي", notifications: "الإشعارات", messages: "الرسائل", admin: "الاعتمادات",
   products: "المنتجات والعروض", profile: "الملف", logout: "تسجيل الخروج",
   lowStock: "مخزون منخفض", expiring: "ينتهي قريبًا", activeOrders: "طلبات نشطة",
   inventoryValue: "قيمة المخزون",
@@ -398,6 +411,19 @@ const ar = {
   noPendingProducts: "لا توجد اقتراحات منتجات معلّقة.",
   approve: "اعتماد",
   reject: "رفض",
+
+  /* ---- messaging ---- */
+  descMessages: "تحدث مع المنظمات الشريكة حول الطلبات والعروض.",
+  message: "مراسلة",
+  send: "إرسال",
+  typeMessage: "اكتب رسالة…",
+  noConversations: "لا توجد محادثات بعد. راسل موردًا من السوق أو من طلب.",
+  noMessages: "لا توجد رسائل بعد — ابدأ المحادثة.",
+  selectConversation: "اختر محادثة لبدء المراسلة.",
+  contact: "بيانات التواصل",
+  you: "أنت",
+  back: "رجوع",
+  unreadMessages: "رسائل غير مقروءة",
 };
 
 i18n.use(initReactI18next).init({

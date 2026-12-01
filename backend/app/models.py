@@ -307,6 +307,36 @@ class StockTransfer(Base):
     updated_at = Column(DateTime, default=now, onupdate=now, nullable=False)
 
 
+class Conversation(Base):
+    """Org-to-org chat thread. One conversation per org pair: org_a_id is
+    always the smaller id (normalized in the router) so a pair dedupes.
+    order_id is optional context (the order that started the chat)."""
+    __tablename__ = "conversations"
+    id = Column(Integer, primary_key=True)
+    org_a_id = Column(ForeignKey("organizations.id"), nullable=False, index=True)
+    org_b_id = Column(ForeignKey("organizations.id"), nullable=False, index=True)
+    order_id = Column(ForeignKey("purchase_orders.id"), nullable=True, index=True)
+    created_at = Column(DateTime, default=now, nullable=False)
+    updated_at = Column(DateTime, default=now, onupdate=now, nullable=False)
+    messages = relationship("Message", back_populates="conversation", cascade="all, delete-orphan")
+    __table_args__ = (
+        UniqueConstraint("org_a_id", "org_b_id", name="uq_conversation_pair"),
+        CheckConstraint("org_a_id < org_b_id", name="ck_conversation_pair_order"),
+    )
+
+
+class Message(Base):
+    __tablename__ = "messages"
+    id = Column(Integer, primary_key=True)
+    conversation_id = Column(ForeignKey("conversations.id"), nullable=False, index=True)
+    sender_org_id = Column(ForeignKey("organizations.id"), nullable=False, index=True)
+    sender_user_id = Column(ForeignKey("users.id"), nullable=False, index=True)
+    body = Column(Text, nullable=False)
+    read_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=now, nullable=False)
+    conversation = relationship("Conversation", back_populates="messages")
+
+
 class AuditLog(Base):
     __tablename__ = "audit_logs"
     id = Column(Integer, primary_key=True)

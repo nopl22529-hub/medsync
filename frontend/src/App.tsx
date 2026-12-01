@@ -6,6 +6,7 @@ import CompleteRegistrationPage from "./pages/CompleteRegistration";
 import LandingPage from "./pages/Landing";
 import { DashboardPage, InventoryPage, MarketplacePage, OrdersPage, ProductsPage } from "./pages/Core";
 import { AdminPage, AiPage, BloodPage, NotificationsPage, ProfilePage } from "./pages/Extra";
+import MessagesPage from "./pages/Messages";
 
 function Protected({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
@@ -36,6 +37,7 @@ export default function App() {
         <Route path="/products" element={<ProductsPage />} />
         <Route path="/marketplace" element={<MarketplacePage />} />
         <Route path="/orders" element={<OrdersPage />} />
+        <Route path="/messages" element={<MessagesPage />} />
         <Route path="/blood" element={<BloodPage />} />
         <Route path="/ai" element={<AiPage />} />
         <Route path="/notifications" element={<NotificationsPage />} />

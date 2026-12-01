@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from typing import Optional
 
 from pydantic import BaseModel, EmailStr, Field, field_validator
@@ -180,6 +180,20 @@ class OrderIn(BaseModel):
     notes: Optional[str] = None
 
 
+class OrgContactOut(BaseModel):
+    """Counterparty contact card shown once two orgs are connected
+    (order placed or conversation started)."""
+    id: int
+    name: str
+    type: OrgType
+    city: Optional[str] = None
+    phone: Optional[str] = None
+    email: Optional[str] = None
+
+    class Config:
+        from_attributes = True
+
+
 class OrderOut(BaseModel):
     id: int
     buyer_org_id: int
@@ -188,6 +202,7 @@ class OrderOut(BaseModel):
     total_amount: float
     notes: Optional[str]
     is_demo: bool
+    counterparty: Optional[OrgContactOut] = None
 
     class Config:
         from_attributes = True
@@ -285,3 +300,41 @@ class TransferOut(BaseModel):
 
 class TransferDecision(BaseModel):
     approve: bool
+
+
+class ConversationIn(BaseModel):
+    org_id: int
+    order_id: Optional[int] = None
+
+
+class LastMessageOut(BaseModel):
+    body: str
+    created_at: datetime
+    sender_org_id: int
+
+
+class ConversationOut(BaseModel):
+    id: int
+    other_org: OrgContactOut
+    order_id: Optional[int] = None
+    last_message: Optional[LastMessageOut] = None
+    unread_count: int = 0
+    updated_at: datetime
+
+
+class MessageIn(BaseModel):
+    body: str = Field(min_length=1, max_length=2000)
+
+
+class MessageOut(BaseModel):
+    id: int
+    conversation_id: int
+    sender_org_id: int
+    sender_user_id: int
+    sender_name: Optional[str] = None
+    body: str
+    created_at: datetime
+    read_at: Optional[datetime] = None
+
+    class Config:
+        from_attributes = True

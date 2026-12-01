@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle, Bell, Boxes, BrainCircuit, ClipboardList, Droplets, Inbox, Languages, LayoutDashboard, Loader2, LogOut, Moon, Package, ShieldCheck, Store, Sun, UserCircle } from "lucide-react";
+import { AlertTriangle, Bell, Boxes, BrainCircuit, ClipboardList, Droplets, Inbox, Languages, LayoutDashboard, Loader2, LogOut, MessageCircle, Moon, Package, ShieldCheck, Store, Sun, UserCircle } from "lucide-react";
 import Logo from "./Logo";
 
 export { default as Logo } from "./Logo";
@@ -17,6 +17,7 @@ const NAV: { to: string; key: string; icon: typeof LayoutDashboard; roles: strin
   { to: "/products", key: "products", icon: Package, roles: ["pharma_manager", "supplier_manager"] },
   { to: "/marketplace", key: "marketplace", icon: Store, roles: ["hospital_admin", "pharmacy_manager"] },
   { to: "/orders", key: "orders", icon: ClipboardList, roles: ["hospital_admin", "pharmacy_manager", "pharma_manager", "supplier_manager"] },
+  { to: "/messages", key: "messages", icon: MessageCircle, roles: ["hospital_admin", "pharmacy_manager", "pharma_manager", "supplier_manager", "bloodbank_admin"] },
   { to: "/blood", key: "blood", icon: Droplets, roles: ["hospital_admin", "bloodbank_admin"] },
   { to: "/ai", key: "ai", icon: BrainCircuit, roles: ["hospital_admin", "pharmacy_manager", "pharma_manager", "supplier_manager", "bloodbank_admin"] },
   { to: "/notifications", key: "notifications", icon: Bell, roles: ["*"] },
@@ -35,12 +36,23 @@ export default function Layout() {
   const reduce = useReducedMotion();
   const theme = useTheme();
   const [unread, setUnread] = useState(0);
+  const [msgUnread, setMsgUnread] = useState(0);
 
   useEffect(() => {
     api.get("/notifications")
       .then((r) => setUnread((r.data as { is_read?: boolean }[]).filter((n) => !n.is_read).length))
       .catch(() => {});
   }, [location.pathname]);
+
+  useEffect(() => {
+    if (!user?.organization_id) return; // super_admin has no org inbox
+    const load = () => api.get("/messages/unread-count")
+      .then((r) => setMsgUnread(Number((r.data as { count?: number }).count ?? 0)))
+      .catch(() => {});
+    load();
+    const id = setInterval(load, 30000);
+    return () => clearInterval(id);
+  }, [user?.organization_id, location.pathname]);
 
   const items = NAV.filter((n) => n.roles.includes("*") || (user && n.roles.includes(user.role)));
   const current = NAV.find((n) => n.to === location.pathname);
@@ -112,6 +124,9 @@ export default function Layout() {
               <span className="flex-1">{t(n.key)}</span>
               {n.key === "notifications" && unread > 0 && (
                 <span className="min-w-5 h-5 px-1 grid place-items-center rounded-full bg-teal-bright text-onaccent text-[11px] font-bold">{unread}</span>
+              )}
+              {n.key === "messages" && msgUnread > 0 && (
+                <span className="min-w-5 h-5 px-1 grid place-items-center rounded-full bg-teal-bright text-onaccent text-[11px] font-bold">{msgUnread > 99 ? "99+" : msgUnread}</span>
               )}
             </NavLink>
           ))}
@@ -189,6 +204,9 @@ export default function Layout() {
               <n.icon size={19} aria-hidden="true" />
               <span>{t(n.key)}</span>
               {n.key === "notifications" && unread > 0 && (
+                <span className="absolute top-1 end-2 w-2 h-2 rounded-full bg-teal-bright pulse-dot" aria-hidden="true" />
+              )}
+              {n.key === "messages" && msgUnread > 0 && (
                 <span className="absolute top-1 end-2 w-2 h-2 rounded-full bg-teal-bright pulse-dot" aria-hidden="true" />
               )}
             </NavLink>

@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { CheckCircle2, Search, Star } from "lucide-react";
+import { CheckCircle2, Mail, MapPin, MessageCircle, Phone, Search, Star } from "lucide-react";
 import { api, apiError } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { CHART_COLORS, chartTheme, useTheme } from "../lib/theme";
@@ -27,6 +28,31 @@ function SuccessBox({ text }: { text: string }) {
       <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-teal-bright" aria-hidden="true" />
       <span>{text}</span>
     </div>
+  );
+}
+
+async function startChat(navigate: ReturnType<typeof useNavigate>, orgId: unknown, orderId?: unknown) {
+  const r = await api.post("/messages/conversations", {
+    org_id: Number(orgId),
+    ...(orderId !== undefined ? { order_id: Number(orderId) } : {}),
+  });
+  navigate(`/messages?c=${(r.data as { id: number }).id}`);
+}
+
+function ContactInfo({ c }: { c: Row }) {
+  const parts: { icon: typeof Phone; text: string }[] = [];
+  if (s(c.phone)) parts.push({ icon: Phone, text: s(c.phone) });
+  if (s(c.email)) parts.push({ icon: Mail, text: s(c.email) });
+  if (s(c.city)) parts.push({ icon: MapPin, text: s(c.city) });
+  if (parts.length === 0) return <span className="text-paper/40">—</span>;
+  return (
+    <span className="flex flex-col gap-0.5 text-xs text-paper/60">
+      {parts.map((p, i) => (
+        <span key={i} className="inline-flex items-center gap-1.5">
+          <p.icon size={12} className="text-teal-bright shrink-0" aria-hidden="true" />{p.text}
+        </span>
+      ))}
+    </span>
   );
 }
 
@@ -185,6 +211,7 @@ export function ProductsPage() {
 
 export function MarketplacePage() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const [q, setQ] = useState(""); const [results, setResults] = useState<Row[]>([]); const [best, setBest] = useState<unknown>(null);
   const [err, setErr] = useState(""); const [msg, setMsg] = useState(""); const [qty, setQty] = useState("5");
   async function search(e?: FormEvent) {
@@ -197,6 +224,10 @@ export function MarketplacePage() {
     setMsg(""); setErr("");
     try { const res = await api.post("/orders", { supplier_org_id: r.supplier_org_id, items: [{ product_id: r.product_id, quantity: Number(qty) || 1 }] }); setMsg(`Order #${res.data.id} created (pending supplier review).`); }
     catch (ex) { setErr(apiError(ex)); }
+  }
+  async function messageSupplier(r: Row) {
+    setErr("");
+    try { await startChat(navigate, r.supplier_org_id); } catch (ex) { setErr(apiError(ex)); }
   }
   return (
     <div className="space-y-5">
@@ -229,7 +260,12 @@ export function MarketplacePage() {
                 <span className="block h-full rounded-full bg-gradient-to-r from-teal-brand to-teal-bright" style={{ width: `${Math.min(100, Number(r.score) || 0)}%` }} />
               </span>
             </div>
-            <button className="btn-primary mt-4 w-full justify-center" onClick={() => order(r)}>Order {qty}</button>
+            <div className="flex gap-2 mt-4">
+              <button className="btn-primary flex-1 justify-center" onClick={() => order(r)}>Order {qty}</button>
+              <button className="btn-ghost justify-center" onClick={() => messageSupplier(r)}>
+                <MessageCircle size={15} aria-hidden="true" /> {t("message")}
+              </button>
+            </div>
           </div>))}</div>
       )}
     </div>
@@ -239,9 +275,16 @@ export function MarketplacePage() {
 export function OrdersPage() {
   const { t } = useTranslation();
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [rows, setRows] = useState<Row[]>([]); const [err, setErr] = useState(""); const [msg, setMsg] = useState("");
   const load = () => api.get("/orders").then((r) => setRows(r.data)).catch((e) => setErr(apiError(e)));
   useEffect(() => { load(); }, []);
+  async function messageCounterparty(o: Row) {
+    setErr("");
+    const cp = (o.counterparty ?? {}) as Row;
+    const orgId = cp.id ?? (o.buyer_org_id === user?.organization_id ? o.supplier_org_id : o.buyer_org_id);
+    try { await startChat(navigate, orgId, o.id); } catch (ex) { setErr(apiError(ex)); }
+  }
   async function setStatus(id: unknown, status: string) {
     setErr(""); setMsg("");
     try { await api.post(`/orders/${id}/status`, { status }); setMsg(`Order #${id} → ${status}`); load(); } catch (ex) { setErr(apiError(ex)); }
@@ -263,15 +306,18 @@ export function OrdersPage() {
       <PageHead eyebrow={t("orders")} title={t("orders")} sub={t("descOrders")} />
       {err && <ErrorBox text={err} />}{msg && <SuccessBox text={msg} />}
       {rows.length === 0 ? <Empty text="No orders yet. Create one from the Marketplace." /> : (
-        <div className="card overflow-x-auto"><table className="tbl min-w-[640px]">
-          <thead><tr><th>#</th><th>Buyer</th><th>Supplier</th><th>Total</th><th>Status</th><th>Actions</th></tr></thead>
-          <tbody>{rows.map((o) => <tr key={s(o.id)}>
+        <div className="card overflow-x-auto"><table className="tbl min-w-[760px]">
+          <thead><tr><th>#</th><th>Buyer</th><th>Supplier</th><th>{t("contact")}</th><th>Total</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody>{rows.map((o) => { const cp = (o.counterparty ?? {}) as Row; return <tr key={s(o.id)}>
             <td className="font-medium text-paper">{s(o.id)}</td>
-            <td>Org {s(o.buyer_org_id)}</td><td>Org {s(o.supplier_org_id)}</td><td>{s(o.total_amount)}</td>
+            <td>Org {s(o.buyer_org_id)}</td><td>Org {s(o.supplier_org_id)}</td>
+            <td>{cp.id ? <span className="flex flex-col gap-0.5"><span className="font-medium text-paper text-sm">{s(cp.name)}</span><ContactInfo c={cp} /></span> : <span className="text-paper/40">—</span>}</td>
+            <td>{s(o.total_amount)}</td>
             <td><span className={`badge ${statusBadge(s(o.status))}`}>{s(o.status)}</span></td>
             <td><span className="flex flex-wrap gap-2">{nextFor(o).map(([st, label]) => <button key={st} className="btn-ghost !py-1 !px-3" onClick={() => setStatus(o.id, st)}>{label}</button>)}
+              <button className="btn-ghost !py-1 !px-3" onClick={() => messageCounterparty(o)}><MessageCircle size={13} aria-hidden="true" /> {t("message")}</button>
               {s(o.status) === "confirmed" && o.buyer_org_id === user?.organization_id && <button className="btn-ghost !py-1 !px-3" onClick={() => rate(o.id)}>Rate ★5</button>}</span></td>
-          </tr>)}</tbody></table></div>
+          </tr>; })}</tbody></table></div>
       )}
     </div>
   );
