@@ -2,8 +2,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { CheckCircle2, Mail, MapPin, MessageCircle, Phone, Search, Star } from "lucide-react";
-import { api, apiError } from "../lib/api";
+import { CheckCircle2, Download, Mail, MapPin, MessageCircle, Phone, Search, Star, X } from "lucide-react";
+import { api, apiError, downloadFile } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { CHART_COLORS, chartTheme, useTheme } from "../lib/theme";
 import { Empty, ErrorBox, Loading, StatCard } from "../components/Layout";
@@ -92,6 +92,11 @@ export function DashboardPage() {
         title={`${t("welcomeBack")}, ${user?.full_name ?? ""}`}
         sub={`${s(user?.role).replaceAll("_", " ")} · ${t("descDashboard")}`}
       />
+      <div className="flex gap-2 flex-wrap">
+        <button className="btn-ghost !py-1.5 !px-3 text-sm" onClick={() => downloadFile("/reports/expiry.csv", "expiry.csv").catch((e) => setErr(apiError(e)))}>
+          <Download size={14} aria-hidden="true" /> {t("exportExpiry")}
+        </button>
+      </div>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {"total_organizations" in data && <StatCard label={t("organizations")} value={s(data.total_organizations)} />}
         {"total_products" in data && <StatCard label={t("productsCount")} value={s(data.total_products)} />}
@@ -148,6 +153,14 @@ export function InventoryPage() {
   return (
     <div className="space-y-5">
       <PageHead eyebrow={t("inventory")} title={t("inventory")} sub={t("descInventory")} />
+      <div className="flex gap-2 flex-wrap">
+        <button className="btn-ghost !py-1.5 !px-3 text-sm" onClick={() => downloadFile("/reports/inventory.csv", "inventory.csv").catch((e) => setErr(apiError(e)))}>
+          <Download size={14} aria-hidden="true" /> {t("exportInventory")}
+        </button>
+        <button className="btn-ghost !py-1.5 !px-3 text-sm" onClick={() => downloadFile("/reports/expiry.csv", "expiry.csv").catch((e) => setErr(apiError(e)))}>
+          <Download size={14} aria-hidden="true" /> {t("exportExpiry")}
+        </button>
+      </div>
       {err && <ErrorBox text={err} />}{msg && <SuccessBox text={msg} />}
       <form onSubmit={add} className="card grid md:grid-cols-3 gap-3">
         <ProductPicker value={form.product_id ? Number(form.product_id) : null}
@@ -251,7 +264,16 @@ export function MarketplacePage() {
               <span>Price <strong className="text-paper">{s(r.price)}</strong></span><span aria-hidden="true">·</span>
               <span>Stock {s(r.quantity_available)}</span><span aria-hidden="true">·</span>
               <span>{s(r.delivery_days)}d</span><span aria-hidden="true">·</span>
-              <span className="inline-flex items-center gap-1"><Star size={13} className="text-teal-bright" aria-hidden="true" /> {s(r.rating)}</span>
+              {r.supplier_rating != null ? (
+                <span className="inline-flex items-center gap-1">
+                  <Star size={13} className="text-teal-bright fill-teal-bright" aria-hidden="true" /> {s(r.supplier_rating)}
+                  <span className="text-paper/45">({t("ratingsCount", { count: Number(r.supplier_ratings_count) || 0 })})</span>
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 text-paper/45">
+                  <Star size={13} aria-hidden="true" /> {t("noRatingsYet")}
+                </span>
+              )}
             </div>
             <div className="flex items-end gap-2 mt-4">
               <span className="font-display text-3xl font-bold text-paper leading-none">{s(r.score)}</span>
@@ -289,8 +311,18 @@ export function OrdersPage() {
     setErr(""); setMsg("");
     try { await api.post(`/orders/${id}/status`, { status }); setMsg(`Order #${id} → ${status}`); load(); } catch (ex) { setErr(apiError(ex)); }
   }
-  async function rate(id: unknown) {
-    try { await api.post(`/orders/${id}/rate`, { rating: 5, comment: "Rated from dashboard" }); setMsg("Thanks — supplier rated 5★."); } catch (ex) { setErr(apiError(ex)); }
+  const [ratingOrder, setRatingOrder] = useState<Row | null>(null);
+  const [stars, setStars] = useState(5);
+  const [comment, setComment] = useState("");
+  async function submitRating() {
+    if (!ratingOrder) return;
+    setErr(""); setMsg("");
+    try {
+      await api.post(`/orders/${ratingOrder.id}/rate`, { stars, comment: comment.trim() || null });
+      setMsg(`${t("yourRating")}: ${stars}★`);
+      setRatingOrder(null); setComment(""); setStars(5);
+      load();
+    } catch (ex) { setErr(apiError(ex)); }
   }
   const nextFor = (o: Row): [string, string][] => {
     const isSupplier = o.supplier_org_id === user?.organization_id;
@@ -304,6 +336,11 @@ export function OrdersPage() {
   return (
     <div className="space-y-5">
       <PageHead eyebrow={t("orders")} title={t("orders")} sub={t("descOrders")} />
+      <div className="flex gap-2 flex-wrap">
+        <button className="btn-ghost !py-1.5 !px-3 text-sm" onClick={() => downloadFile("/reports/orders.csv", "orders.csv").catch((e) => setErr(apiError(e)))}>
+          <Download size={14} aria-hidden="true" /> {t("exportOrders")}
+        </button>
+      </div>
       {err && <ErrorBox text={err} />}{msg && <SuccessBox text={msg} />}
       {rows.length === 0 ? <Empty text="No orders yet. Create one from the Marketplace." /> : (
         <div className="card overflow-x-auto"><table className="tbl min-w-[760px]">
@@ -316,8 +353,43 @@ export function OrdersPage() {
             <td><span className={`badge ${statusBadge(s(o.status))}`}>{s(o.status)}</span></td>
             <td><span className="flex flex-wrap gap-2">{nextFor(o).map(([st, label]) => <button key={st} className="btn-ghost !py-1 !px-3" onClick={() => setStatus(o.id, st)}>{label}</button>)}
               <button className="btn-ghost !py-1 !px-3" onClick={() => messageCounterparty(o)}><MessageCircle size={13} aria-hidden="true" /> {t("message")}</button>
-              {s(o.status) === "confirmed" && o.buyer_org_id === user?.organization_id && <button className="btn-ghost !py-1 !px-3" onClick={() => rate(o.id)}>Rate ★5</button>}</span></td>
+              {s(o.status) === "confirmed" && o.buyer_org_id === user?.organization_id && (o.rated ? (
+                <span className="inline-flex items-center gap-1 text-sm text-paper/70" aria-label={`${t("yourRating")}: ${s(o.my_rating)}`}>
+                  {[1, 2, 3, 4, 5].map((n) => <Star key={n} size={13} className={n <= Math.round(Number(o.my_rating) || 0) ? "text-teal-bright fill-teal-bright" : "text-paper/30"} aria-hidden="true" />)}
+                  {s(o.my_rating)}
+                </span>
+              ) : (
+                <button className="btn-ghost !py-1 !px-3" onClick={() => { setRatingOrder(o); setStars(5); setComment(""); }}>
+                  <Star size={13} aria-hidden="true" /> {t("rateSupplier")}
+                </button>
+              ))}</span></td>
           </tr>; })}</tbody></table></div>
+      )}
+      {ratingOrder && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-label={t("rateSupplier")}>
+          <div className="card w-full max-w-sm space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <h2 className="font-display font-semibold text-paper">{t("rateSupplier")} · #{s(ratingOrder.id)}</h2>
+              <button className="btn-ghost !py-1 !px-2" onClick={() => setRatingOrder(null)} aria-label={t("close")}>
+                <X size={15} aria-hidden="true" />
+              </button>
+            </div>
+            <div className="flex items-center gap-1.5" role="radiogroup" aria-label={t("yourRating")}>
+              {[1, 2, 3, 4, 5].map((n) => (
+                <button key={n} type="button" role="radio" aria-checked={stars === n} aria-label={`${n}`}
+                  className="p-1 rounded-lg hover:bg-paper/10 transition" onClick={() => setStars(n)}>
+                  <Star size={26} className={n <= stars ? "text-teal-bright fill-teal-bright" : "text-paper/30"} aria-hidden="true" />
+                </button>))}
+              <span className="ms-2 text-sm text-paper/60">{stars}/5</span>
+            </div>
+            <textarea className="input" rows={3} placeholder={t("ratingCommentPlaceholder")}
+              value={comment} onChange={(e) => setComment(e.target.value)} aria-label={t("ratingCommentPlaceholder")} />
+            <div className="flex gap-2">
+              <button className="btn-primary flex-1 justify-center" onClick={submitRating}>{t("submitRating")}</button>
+              <button className="btn-ghost justify-center" onClick={() => setRatingOrder(null)}>{t("cancel")}</button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

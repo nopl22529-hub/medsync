@@ -95,6 +95,9 @@ class User(Base):
     full_name = Column(String(200), nullable=False)
     role = Column(Enum(Role), nullable=False, index=True)
     organization_id = Column(ForeignKey("organizations.id"), nullable=True, index=True)
+    # Position inside the organization: "owner" (creator / first user) or
+    # "member" (joined via invite). Owners manage the team.
+    org_role = Column(String(20), default="owner", nullable=False)
     is_active = Column(Boolean, default=True, nullable=False)
     is_demo = Column(Boolean, default=False, nullable=False)
     google_sub = Column(String(100), unique=True, nullable=True, index=True)
@@ -226,7 +229,13 @@ class SupplierRating(Base):
     rating = Column(Float, nullable=False)
     comment = Column(Text, nullable=True)
     created_at = Column(DateTime, default=now, nullable=False)
-    __table_args__ = (CheckConstraint("rating >= 1 AND rating <= 5", name="ck_rating"),)
+    __table_args__ = (
+        CheckConstraint("rating >= 1 AND rating <= 5", name="ck_rating"),
+        # One rating per order. NULL order_id (demo seed ratings) never collides.
+        # Existing production tables predate this constraint; the rate endpoint
+        # also enforces it in code.
+        UniqueConstraint("order_id", name="uq_rating_order"),
+    )
 
 
 class BloodUnit(Base):
@@ -335,6 +344,20 @@ class Message(Base):
     read_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=now, nullable=False)
     conversation = relationship("Conversation", back_populates="messages")
+
+
+class Invite(Base):
+    """Organization team invite by email. When the invited person registers
+    (email/password) or signs in with Google, a pending invite auto-attaches
+    them to the organization as a member instead of creating a new org."""
+    __tablename__ = "invites"
+    id = Column(Integer, primary_key=True)
+    org_id = Column(ForeignKey("organizations.id"), nullable=False, index=True)
+    email = Column(String(200), nullable=False, index=True)  # stored lowercased
+    invited_by = Column(ForeignKey("users.id"), nullable=False)
+    status = Column(String(20), default="pending", nullable=False, index=True)  # pending|accepted|revoked
+    created_at = Column(DateTime, default=now, nullable=False)
+    updated_at = Column(DateTime, default=now, onupdate=now, nullable=False)
 
 
 class AuditLog(Base):

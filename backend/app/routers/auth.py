@@ -11,25 +11,42 @@ from sqlalchemy.orm import Session
 from ..config import settings
 from ..database import get_db
 from ..deps import audit, authenticated_user, current_user
-from ..models import Organization, OrgStatus, OrgType, Role, User
+from ..models import Invite, Organization, OrgStatus, OrgType, Role, User
 from ..schemas import CompleteOrg, GoogleIn, GoogleOut, Login, PasswordChange, RefreshIn, RegisterOrg, TokenOut, UserOut
 from ..security import access_token, decode_token, hash_password, refresh_token, verify_password
+from ..services import ROLE_BY_ORG_TYPE, attach_pending_invite, role_for_org_type
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
-ROLE_BY_ORG = {
-    OrgType.hospital: Role.hospital_admin,
-    OrgType.pharmacy: Role.pharmacy_manager,
-    OrgType.pharma_company: Role.pharma_manager,
-    OrgType.supplier: Role.supplier_manager,
-    OrgType.blood_bank: Role.bloodbank_admin,
-}
+ROLE_BY_ORG = ROLE_BY_ORG_TYPE
 
 
 @router.post("/register", response_model=UserOut, status_code=201)
 def register(body: RegisterOrg, db: Session = Depends(get_db)):
     if db.query(User).filter(User.email == body.email).first():
         raise HTTPException(400, "Email already registered")
+    # Team invite? Join the inviting organization as a member instead of
+    # creating a new organization.
+    invite = db.query(Invite).filter(
+        Invite.email == body.email.lower(), Invite.status == "pending").order_by(Invite.created_at).first()
+    if invite is not None:
+        org = db.get(Organization, invite.org_id)
+        if org is not None:
+            user = User(email=body.email, hashed_password=hash_password(body.password),
+                        full_name=body.full_name, role=role_for_org_type(org.type),
+                        organization_id=None)
+            db.add(user)
+            db.flush()
+            attach_pending_invite(db, user)  # attaches to org, marks invite accepted + notifies
+            audit(db, user, "register_invite_join", "organization", org.id,
+                  "Joined organization via team invite")
+            try:
+                db.commit()
+            except IntegrityError:
+                db.rollback()
+                raise HTTPException(400, "Email already registered")
+            db.refresh(user)
+            return user
     if body.license_no and db.query(Organization).filter(Organization.license_no == body.license_no).first():
         raise HTTPException(400, "License number already registered")
     org = Organization(name=body.organization_name, type=body.organization_type,
@@ -126,6 +143,9 @@ def google_login(body: GoogleIn, db: Session = Depends(get_db)):
         db.flush()
     if not user.is_active:
         raise HTTPException(401, "User not found or inactive")
+    # Team invite? An org-less account with a pending invite joins that
+    # organization as a member instead of going through org onboarding.
+    attach_pending_invite(db, user)
     if user.role != Role.super_admin and user.organization and user.organization.status != OrgStatus.approved:
         raise HTTPException(403, f"Organization status is '{user.organization.status.value}'. Awaiting Super Admin approval.")
     needs_org = user.role != Role.super_admin and user.organization_id is None
@@ -152,6 +172,7 @@ def complete_registration(body: CompleteOrg, user: User = Depends(authenticated_
         raise HTTPException(400, "License number already registered")
     user.organization_id = org.id
     user.role = ROLE_BY_ORG[body.organization_type]
+    user.org_role = "owner"
     audit(db, user, "complete_registration", "organization", org.id,
           "Org attached after Google sign-in, awaiting Super Admin approval")
     try:

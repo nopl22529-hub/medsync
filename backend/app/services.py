@@ -9,8 +9,9 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from .models import (
-    ConsumptionRecord, InventoryItem, Notification, Organization, Prediction,
-    StockTransfer, SupplierOffer, SupplierRating,
+    ConsumptionRecord, InventoryItem, Invite, Notification, Organization,
+    OrgType, Prediction, Role, StockTransfer, SupplierOffer, SupplierRating,
+    User,
 )
 
 # Informational red-cell compatibility (donor -> recipients it can serve).
@@ -31,10 +32,53 @@ def notify(db: Session, org_id: int, ntype: str, title: str, body: str = "", use
     db.add(Notification(organization_id=org_id, user_id=user_id, type=ntype, title=title, body=body))
 
 
+# Standard workspace role granted to a user based on their organization's type.
+ROLE_BY_ORG_TYPE = {
+    OrgType.hospital: Role.hospital_admin,
+    OrgType.pharmacy: Role.pharmacy_manager,
+    OrgType.pharma_company: Role.pharma_manager,
+    OrgType.supplier: Role.supplier_manager,
+    OrgType.blood_bank: Role.bloodbank_admin,
+}
+
+
+def role_for_org_type(org_type) -> Role:
+    return ROLE_BY_ORG_TYPE[OrgType(org_type)]
+
+
+def attach_pending_invite(db: Session, user: User) -> bool:
+    """If the user has no organization and a pending team invite matches
+    their email, join that organization as a member. Returns True if
+    attached. Caller commits."""
+    if user.organization_id is not None or user.role == Role.super_admin:
+        return False
+    invite = db.query(Invite).filter(
+        func.lower(Invite.email) == user.email.lower(),
+        Invite.status == "pending").order_by(Invite.created_at).first()
+    if invite is None:
+        return False
+    org = db.get(Organization, invite.org_id)
+    if org is None:
+        return False
+    user.organization_id = org.id
+    user.role = role_for_org_type(org.type)
+    user.org_role = "member"
+    invite.status = "accepted"
+    notify(db, org.id, "team", "New team member joined",
+           f"{user.full_name} ({user.email}) joined your organization.")
+    return True
+
+
+def supplier_rating_stats(db: Session, supplier_org_id: int) -> tuple[float | None, int]:
+    """(average stars or None when unrated, number of ratings)."""
+    avg, count = db.query(func.avg(SupplierRating.rating), func.count(SupplierRating.id)).filter(
+        SupplierRating.supplier_org_id == supplier_org_id).one()
+    return (round(float(avg), 2) if avg else None), int(count or 0)
+
+
 def supplier_avg_rating(db: Session, supplier_org_id: int) -> float:
-    v = db.query(func.avg(SupplierRating.rating)).filter(
-        SupplierRating.supplier_org_id == supplier_org_id).scalar()
-    return round(float(v), 2) if v else 3.0  # neutral prior when unrated
+    avg, _ = supplier_rating_stats(db, supplier_org_id)
+    return avg if avg is not None else 3.0  # neutral prior when unrated
 
 
 def match_score(db: Session, offer: SupplierOffer, needed_qty: int = 1) -> dict:
@@ -48,7 +92,10 @@ def match_score(db: Session, offer: SupplierOffer, needed_qty: int = 1) -> dict:
     avail_score = 100.0 if offer.quantity_available >= needed_qty else (
         100 * offer.quantity_available / needed_qty if needed_qty else 0)
     delivery_score = max(0.0, 100 - offer.delivery_days * 10)
-    rating = supplier_avg_rating(db, offer.supplier_org_id)
+    # Reliability (15% weight): average buyer stars scaled to 0-100
+    # (avg/5*100). Unrated suppliers keep the neutral 3.0 prior.
+    avg_rating, ratings_count = supplier_rating_stats(db, offer.supplier_org_id)
+    rating = avg_rating if avg_rating is not None else 3.0
     rating_score = rating / 5 * 100
     total = 0.40 * price_score + 0.25 * avail_score + 0.20 * delivery_score + 0.15 * rating_score
     return {
@@ -56,6 +103,7 @@ def match_score(db: Session, offer: SupplierOffer, needed_qty: int = 1) -> dict:
         "product_id": offer.product_id, "price": offer.price,
         "quantity_available": offer.quantity_available,
         "delivery_days": offer.delivery_days, "rating": rating,
+        "supplier_rating": avg_rating, "supplier_ratings_count": ratings_count,
         "score": round(total, 1),
         "breakdown": {"price": round(price_score, 1), "availability": round(avail_score, 1),
                       "delivery": round(delivery_score, 1), "reliability": round(rating_score, 1)},

@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from typing import Optional
 
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
 from .models import BloodRequestStatus, OrderStatus, OrgStatus, OrgType, Role, TransferStatus
 
@@ -81,7 +81,33 @@ class UserOut(BaseModel):
     full_name: str
     role: Role
     organization_id: Optional[int]
+    org_role: str = "owner"
     is_demo: bool
+
+    class Config:
+        from_attributes = True
+
+
+class MemberOut(BaseModel):
+    id: int
+    name: str
+    email: str
+    role: Role
+    org_role: str
+    is_active: bool
+    created_at: datetime
+
+
+class InviteIn(BaseModel):
+    email: EmailStr
+
+
+class InviteOut(BaseModel):
+    id: int
+    org_id: int
+    email: str
+    status: str
+    created_at: datetime
 
     class Config:
         from_attributes = True
@@ -203,6 +229,8 @@ class OrderOut(BaseModel):
     notes: Optional[str]
     is_demo: bool
     counterparty: Optional[OrgContactOut] = None
+    rated: bool = False
+    my_rating: Optional[float] = None
 
     class Config:
         from_attributes = True
@@ -214,8 +242,21 @@ class OrderStatusIn(BaseModel):
 
 
 class RatingIn(BaseModel):
-    rating: float = Field(ge=1, le=5)
+    # Accepts either `stars` (int 1-5, current frontend) or the legacy
+    # `rating` float. `stars` wins when both are sent.
+    stars: Optional[int] = Field(default=None, ge=1, le=5)
+    rating: Optional[float] = Field(default=None, ge=1, le=5)
     comment: Optional[str] = None
+
+    @model_validator(mode="after")
+    def _require_value(self):
+        if self.stars is None and self.rating is None:
+            raise ValueError("stars is required (1-5)")
+        return self
+
+    @property
+    def value(self) -> float:
+        return float(self.stars if self.stars is not None else self.rating)
 
 
 class BloodUnitIn(BaseModel):

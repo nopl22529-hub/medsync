@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { AlertTriangle, CheckCircle2, Droplets } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Droplets, Trash2, UserPlus, Users, X } from "lucide-react";
 import { api, apiError } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { Empty, ErrorBox } from "../components/Layout";
@@ -218,6 +218,79 @@ export function AdminPage() {
   );
 }
 
+function TeamPanel() {
+  const { t } = useTranslation();
+  const { user } = useAuth();
+  const [members, setMembers] = useState<Row[]>([]);
+  const [invites, setInvites] = useState<Row[]>([]);
+  const [email, setEmail] = useState("");
+  const [err, setErr] = useState(""); const [msg, setMsg] = useState("");
+  const isOwner = user?.org_role === "owner";
+  const load = () => {
+    api.get("/org/members").then((r) => setMembers(r.data)).catch(() => {});
+    if (isOwner) api.get("/org/invites").then((r) => setInvites(r.data)).catch(() => {});
+  };
+  useEffect(load, []);
+  async function invite(e: FormEvent) {
+    e.preventDefault(); setErr(""); setMsg("");
+    try {
+      const r = await api.post("/org/invites", { email: email.trim() });
+      setMsg(r.data.status === "accepted" ? t("memberAdded") : t("inviteSent"));
+      setEmail(""); load();
+    } catch (ex) { setErr(apiError(ex)); }
+  }
+  async function revoke(id: unknown) {
+    setErr("");
+    try { await api.delete(`/org/invites/${id}`); load(); } catch (ex) { setErr(apiError(ex)); }
+  }
+  async function removeMember(id: unknown) {
+    setErr("");
+    try { await api.delete(`/org/members/${id}`); load(); } catch (ex) { setErr(apiError(ex)); }
+  }
+  return (
+    <div className="card space-y-4">
+      <h2 className="font-display font-semibold text-paper flex items-center gap-2">
+        <Users size={17} className="text-teal-bright" aria-hidden="true" /> {t("teamMembers")}
+      </h2>
+      {err && <ErrorBox text={err} />}{msg && <SuccessBox text={msg} />}
+      {members.length === 0 ? <p className="text-sm text-paper/50">{t("noMembers")}</p> : (
+        <div className="overflow-x-auto"><table className="tbl min-w-[520px]">
+          <thead><tr><th>{t("fullName")}</th><th>{t("email")}</th><th>{t("team")}</th><th /></tr></thead>
+          <tbody>{members.map((m) => (
+            <tr key={s(m.id)}>
+              <td className="font-medium text-paper">{s(m.name)}{m.id === user?.id ? ` (${t("you")})` : ""}</td>
+              <td>{s(m.email)}</td>
+              <td><span className={`badge ${s(m.org_role) === "owner" ? "bg-teal-bright text-onaccent" : "bg-paper/[0.07] text-paper/75 border border-mint/15"}`}>
+                {s(m.org_role) === "owner" ? t("ownerBadge") : t("memberBadge")}</span></td>
+              <td>{isOwner && s(m.org_role) !== "owner" && m.id !== user?.id && (
+                <button className="btn-ghost !py-1 !px-3" onClick={() => removeMember(m.id)}>
+                  <Trash2 size={13} aria-hidden="true" /> {t("removeMember")}
+                </button>)}</td>
+            </tr>))}</tbody></table></div>
+      )}
+      {isOwner && (
+        <>
+          <form onSubmit={invite} className="flex gap-2 flex-wrap">
+            <input className="input flex-1 min-w-52" type="email" required placeholder={t("inviteEmailPlaceholder")}
+              value={email} onChange={(e) => setEmail(e.target.value)} aria-label={t("inviteMember")} />
+            <button className="btn-primary"><UserPlus size={15} aria-hidden="true" /> {t("sendInvite")}</button>
+          </form>
+          <div>
+            <h3 className="text-sm font-semibold text-paper/80 mb-2">{t("pendingInvites")}</h3>
+            {invites.length === 0 ? <p className="text-sm text-paper/50">{t("noPendingInvites")}</p> : invites.map((inv) => (
+              <div key={s(inv.id)} className="flex items-center gap-3 py-2 border-b border-mint/[0.07] last:border-0 text-sm">
+                <span className="text-paper/85 flex-1">{s(inv.email)}</span>
+                <button className="btn-ghost !py-1 !px-3" onClick={() => revoke(inv.id)}>
+                  <X size={13} aria-hidden="true" /> {t("revoke")}
+                </button>
+              </div>))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 export function ProfilePage() {
   const { t } = useTranslation();
   const { user } = useAuth();
@@ -240,6 +313,7 @@ export function ProfilePage() {
           <div className="text-paper/45 capitalize">{s(user?.role).replaceAll("_", " ")}</div>
         </div>
       </div>
+      {user?.role !== "super_admin" && user?.organization_id != null && <TeamPanel />}
       {org && <form onSubmit={saveOrg} className="card space-y-3"><h2 className="font-display font-semibold text-paper">Organization</h2>
         <input className="input" value={s(org.name)} onChange={(e) => setOrg({ ...org, name: e.target.value })} aria-label="Organization name" />
         <input className="input" placeholder="Phone" value={s(org.phone)} onChange={(e) => setOrg({ ...org, phone: e.target.value })} aria-label="Phone" />

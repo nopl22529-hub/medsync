@@ -24,6 +24,7 @@ def get_db():
 _ADDED_COLUMNS = [
     ("products", "status", "VARCHAR(20) NOT NULL DEFAULT 'approved'"),
     ("products", "created_by_user_id", "INTEGER"),
+    ("users", "org_role", "VARCHAR(20) NOT NULL DEFAULT 'owner'"),
 ]
 
 

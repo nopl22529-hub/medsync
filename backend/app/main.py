@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
 from .database import Base, SessionLocal, engine, ensure_schema
-from .routers import admin, auth, blood, catalog, insights, inventory, messages, orders
+from .routers import admin, auth, blood, catalog, insights, inventory, messages, orders, org, reports
 from .seed import seed
 
 app = FastAPI(title="MedSync API — Better Care, In Sync",
@@ -35,7 +35,8 @@ def health():
 
 
 for r in (auth.router, admin.router, catalog.router, inventory.router,
-          orders.router, blood.router, insights.router, messages.router):
+          orders.router, blood.router, insights.router, messages.router,
+          org.router, reports.router):
     app.include_router(r, prefix="/api/v1")
 
 # Single-container deploys (e.g. Render): serve the built frontend from the

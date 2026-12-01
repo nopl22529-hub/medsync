@@ -37,6 +37,9 @@ def _order_out(db: Session, order: PurchaseOrder, user: User) -> OrderOut:
     out = OrderOut.model_validate(order)
     other = _counterparty(db, order, user)
     out.counterparty = OrgContactOut.model_validate(other) if other else None
+    rating = db.query(SupplierRating).filter(SupplierRating.order_id == order.id).first()
+    out.rated = rating is not None
+    out.my_rating = rating.rating if rating is not None else None
     return out
 
 
@@ -155,8 +158,12 @@ def rate(order_id: int, body: RatingIn, db: Session = Depends(get_db), user: Use
         raise HTTPException(403, "Only the buyer rates the supplier")
     if order.status != OrderStatus.confirmed:
         raise HTTPException(400, "Rate after confirming receipt")
+    if db.query(SupplierRating).filter(SupplierRating.order_id == order.id).first():
+        raise HTTPException(400, "This order has already been rated")
     db.add(SupplierRating(supplier_org_id=order.supplier_org_id, buyer_org_id=order.buyer_org_id,
-                          order_id=order.id, rating=body.rating, comment=body.comment))
+                          order_id=order.id, rating=body.value, comment=body.comment))
+    notify(db, order.supplier_org_id, "rating", "New rating received",
+           f"Order #{order.id} was rated {body.value:g}/5 stars.")
     audit(db, user, "rate_supplier", "purchase_order", order.id)
     db.commit()
     return {"ok": True}
