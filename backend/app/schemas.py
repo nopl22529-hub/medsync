@@ -3,7 +3,10 @@ from typing import Optional
 
 from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
-from .models import BloodRequestStatus, OrderStatus, OrgStatus, OrgType, Role, TransferStatus
+from .models import (
+    BloodRequestStatus, OrderStatus, OrgStatus, OrgType, Role, StockPostKind,
+    StockPostStatus, TransferStatus,
+)
 
 
 def _blank_to_none(v):
@@ -365,6 +368,38 @@ class ConversationOut(BaseModel):
 
 class MessageIn(BaseModel):
     body: str = Field(min_length=1, max_length=2000)
+
+
+class StockPostIn(BaseModel):
+    kind: StockPostKind
+    medicine_name: str = Field(min_length=2, max_length=200)
+    product_id: Optional[int] = None
+    quantity: int = Field(gt=0)
+    urgency: str = Field(default="normal", pattern=r"^(normal|urgent|emergency)$")
+    notes: Optional[str] = None
+
+    @field_validator("medicine_name", "notes", mode="before")
+    @classmethod
+    def _normalize_text(cls, v):
+        return _blank_to_none(v) if isinstance(v, str) else v
+
+
+class StockPostOut(BaseModel):
+    id: int
+    organization_id: int
+    org_name: str
+    org_type: OrgType
+    org_city: Optional[str] = None
+    kind: StockPostKind
+    medicine_name: str
+    product_id: Optional[int] = None
+    quantity: int
+    urgency: str
+    notes: Optional[str] = None
+    status: StockPostStatus
+    is_mine: bool = False
+    is_demo: bool
+    created_at: datetime
 
 
 class MessageOut(BaseModel):

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle, Bell, Boxes, BrainCircuit, ClipboardList, Droplets, Inbox, Languages, LayoutDashboard, Loader2, LogOut, MessageCircle, Moon, Package, ShieldCheck, Store, Sun, UserCircle } from "lucide-react";
+import { AlertTriangle, ArrowLeftRight, Bell, Boxes, BrainCircuit, ClipboardList, Droplets, Inbox, Languages, LayoutDashboard, Loader2, LogOut, MessageCircle, Moon, Package, ShieldCheck, Store, Sun, UserCircle } from "lucide-react";
 import Logo from "./Logo";
 
 export { default as Logo } from "./Logo";
@@ -17,6 +17,7 @@ const NAV: { to: string; key: string; icon: typeof LayoutDashboard; roles: strin
   { to: "/products", key: "products", icon: Package, roles: ["pharma_manager", "supplier_manager"] },
   { to: "/marketplace", key: "marketplace", icon: Store, roles: ["hospital_admin", "pharmacy_manager"] },
   { to: "/orders", key: "orders", icon: ClipboardList, roles: ["hospital_admin", "pharmacy_manager", "pharma_manager", "supplier_manager"] },
+  { to: "/stock-board", key: "stockBoard", icon: ArrowLeftRight, roles: ["*"] },
   { to: "/messages", key: "messages", icon: MessageCircle, roles: ["hospital_admin", "pharmacy_manager", "pharma_manager", "supplier_manager", "bloodbank_admin"] },
   { to: "/blood", key: "blood", icon: Droplets, roles: ["hospital_admin", "bloodbank_admin"] },
   { to: "/ai", key: "ai", icon: BrainCircuit, roles: ["hospital_admin", "pharmacy_manager", "pharma_manager", "supplier_manager", "bloodbank_admin"] },

@@ -70,6 +70,16 @@ class TransferStatus(str, enum.Enum):
     completed = "completed"
 
 
+class StockPostKind(str, enum.Enum):
+    need = "need"        # «ناقصني» — the org is missing this medicine
+    surplus = "surplus"  # «عندي زيادة» — the org has extra of this medicine
+
+
+class StockPostStatus(str, enum.Enum):
+    open = "open"
+    closed = "closed"
+
+
 class Organization(Base):
     __tablename__ = "organizations"
     id = Column(Integer, primary_key=True)
@@ -358,6 +368,33 @@ class Invite(Base):
     status = Column(String(20), default="pending", nullable=False, index=True)  # pending|accepted|revoked
     created_at = Column(DateTime, default=now, nullable=False)
     updated_at = Column(DateTime, default=now, onupdate=now, nullable=False)
+
+
+class StockPost(Base):
+    """Simple need/surplus board post («ناقصني» / «عندي زيادة»).
+
+    Any approved organization can post a medicine it needs or has extra of.
+    The board is cross-org (like marketplace search): everyone sees open
+    posts and contacts the poster through in-site chat. Posts carry a
+    free-text medicine name (what the user typed) plus an optional catalog
+    product link. No automatic matching or stock movement happens here —
+    humans coordinate, then use the normal order/transfer flows.
+    """
+    __tablename__ = "stock_posts"
+    id = Column(Integer, primary_key=True)
+    organization_id = Column(ForeignKey("organizations.id"), nullable=False, index=True)
+    created_by_user_id = Column(ForeignKey("users.id"), nullable=True)
+    kind = Column(Enum(StockPostKind), nullable=False, index=True)
+    medicine_name = Column(String(200), nullable=False, index=True)
+    product_id = Column(ForeignKey("products.id"), nullable=True, index=True)
+    quantity = Column(Integer, nullable=False)
+    urgency = Column(String(20), default="normal", nullable=False)  # normal|urgent|emergency (need posts)
+    notes = Column(Text, nullable=True)
+    status = Column(Enum(StockPostStatus), default=StockPostStatus.open, nullable=False, index=True)
+    is_demo = Column(Boolean, default=False, nullable=False)
+    created_at = Column(DateTime, default=now, nullable=False)
+    updated_at = Column(DateTime, default=now, onupdate=now, nullable=False)
+    __table_args__ = (CheckConstraint("quantity > 0", name="ck_stock_post_qty"),)
 
 
 class AuditLog(Base):

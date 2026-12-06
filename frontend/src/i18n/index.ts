@@ -245,6 +245,28 @@ const en = {
   you: "You",
   back: "Back",
   unreadMessages: "Unread messages",
+
+  /* ---- stock board (need / surplus) ---- */
+  stockBoard: "Needs & Surplus",
+  descStockBoard: "Missing a medicine, or have extra? Post it here — other organizations see it and can message you.",
+  iNeed: "I need",
+  iHaveSurplus: "I have surplus",
+  medicineName: "Medicine name",
+  quantity: "Quantity",
+  urgency: "Urgency",
+  urgencyNormal: "Normal",
+  urgencyUrgent: "Urgent",
+  urgencyEmergency: "Emergency",
+  notesOptional: "Notes (optional)",
+  publishPost: "Publish",
+  postPublished: "Published to the board.",
+  allPosts: "All",
+  myPosts: "My posts",
+  closePost: "Close post",
+  postClosed: "Post closed.",
+  postClosedBadge: "Closed",
+  noPosts: "No posts yet. Be the first to post a need or a surplus.",
+  searchMedicine: "Search medicine…",
 };
 
 const ar = {
@@ -478,6 +500,28 @@ const ar = {
   you: "أنت",
   back: "رجوع",
   unreadMessages: "رسائل غير مقروءة",
+
+  /* ---- stock board (need / surplus) ---- */
+  stockBoard: "الاحتياجات والفائض",
+  descStockBoard: "ناقصك دواء أو عندك زيادة؟ انشر هنا — المنظمات التانية هتشوفه وتقدر تراسلك.",
+  iNeed: "ناقصني",
+  iHaveSurplus: "عندي زيادة",
+  medicineName: "اسم الدواء",
+  quantity: "الكمية",
+  urgency: "الأولوية",
+  urgencyNormal: "عادي",
+  urgencyUrgent: "مستعجل",
+  urgencyEmergency: "طارئ",
+  notesOptional: "ملاحظات (اختياري)",
+  publishPost: "انشر",
+  postPublished: "تم النشر على اللوحة.",
+  allPosts: "الكل",
+  myPosts: "منشوراتي",
+  closePost: "إغلاق المنشور",
+  postClosed: "تم إغلاق المنشور.",
+  postClosedBadge: "مغلق",
+  noPosts: "لا توجد منشورات بعد. كن أول من ينشر احتياجًا أو فائضًا.",
+  searchMedicine: "ابحث عن دواء…",
 };
 
 i18n.use(initReactI18next).init({

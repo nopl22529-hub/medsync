@@ -132,6 +132,7 @@ export function DashboardPage() {
 
 export function InventoryPage() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const [rows, setRows] = useState<Row[]>([]);
   const [products, setProducts] = useState<Row[]>([]);
   const [err, setErr] = useState(""); const [msg, setMsg] = useState("");
@@ -153,6 +154,14 @@ export function InventoryPage() {
   return (
     <div className="space-y-5">
       <PageHead eyebrow={t("inventory")} title={t("inventory")} sub={t("descInventory")} />
+      <div className="grid grid-cols-2 gap-3">
+        <button type="button" className="btn-primary justify-center !py-3 text-base" onClick={() => navigate("/stock-board?kind=need")}>
+          {t("iNeed")}
+        </button>
+        <button type="button" className="btn-primary justify-center !py-3 text-base" onClick={() => navigate("/stock-board?kind=surplus")}>
+          {t("iHaveSurplus")}
+        </button>
+      </div>
       <div className="flex gap-2 flex-wrap">
         <button className="btn-ghost !py-1.5 !px-3 text-sm" onClick={() => downloadFile("/reports/inventory.csv", "inventory.csv").catch((e) => setErr(apiError(e)))}>
           <Download size={14} aria-hidden="true" /> {t("exportInventory")}

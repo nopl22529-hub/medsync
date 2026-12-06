@@ -90,3 +90,38 @@ def test_register_pending_then_approve(client):
     assert client.post(f"/api/v1/admin/organizations/{org['id']}/approve", headers=admin).status_code == 200
     ok = client.post("/api/v1/auth/login", json={"email": "testuser@example.com", "password": "TestPass123!"})
     assert ok.status_code == 200
+
+
+def test_stock_board_need_and_surplus(client):
+    hosp = login(client, "hospital1@medsync.demo")
+    pharm = login(client, "pharmacy1@medsync.demo")
+    # Hospital posts a need (only medicine name + quantity required)
+    need = client.post("/api/v1/stock-board", headers=hosp, json={
+        "kind": "need", "medicine_name": "Insulin Glargine", "quantity": 50, "urgency": "urgent"})
+    assert need.status_code == 201, need.text
+    need = need.json()
+    assert need["kind"] == "need" and need["status"] == "open" and need["is_mine"] is True
+    # Pharmacy posts a surplus of the same medicine
+    surplus = client.post("/api/v1/stock-board", headers=pharm, json={
+        "kind": "surplus", "medicine_name": "Insulin Glargine", "quantity": 30})
+    assert surplus.status_code == 201, surplus.text
+    # Board is cross-org: pharmacy sees the hospital's need
+    board = client.get("/api/v1/stock-board", headers=pharm).json()
+    ids = {p["id"] for p in board}
+    assert need["id"] in ids and surplus.json()["id"] in ids
+    need_seen = next(p for p in board if p["id"] == need["id"])
+    assert need_seen["is_mine"] is False and need_seen["org_name"]
+    # Kind + text filters
+    needs_only = client.get("/api/v1/stock-board", headers=pharm, params={"kind": "need"}).json()
+    assert all(p["kind"] == "need" for p in needs_only)
+    searched = client.get("/api/v1/stock-board", headers=pharm, params={"q": "insulin"}).json()
+    assert {p["id"] for p in searched} >= {need["id"]}
+    # Only the owner can close; closed posts leave the board
+    forbidden = client.post(f"/api/v1/stock-board/{need['id']}/close", headers=pharm)
+    assert forbidden.status_code == 403
+    closed = client.post(f"/api/v1/stock-board/{need['id']}/close", headers=hosp)
+    assert closed.status_code == 200 and closed.json()["status"] == "closed"
+    board_after = client.get("/api/v1/stock-board", headers=pharm).json()
+    assert need["id"] not in {p["id"] for p in board_after}
+    mine = client.get("/api/v1/stock-board/mine", headers=hosp).json()
+    assert any(p["id"] == need["id"] and p["status"] == "closed" for p in mine)
