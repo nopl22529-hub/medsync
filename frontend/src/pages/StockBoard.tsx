@@ -11,6 +11,16 @@ const s = (v: unknown) => String(v ?? "");
 
 type Kind = "need" | "surplus";
 type Filter = "all" | Kind | "mine";
+type Category = "medicine" | "blood" | "supplies" | "equipment" | "other";
+
+const CATEGORIES: Category[] = ["medicine", "blood", "supplies", "equipment", "other"];
+const CATEGORY_KEY: Record<Category, string> = {
+  medicine: "catMedicine",
+  blood: "catBlood",
+  supplies: "catSupplies",
+  equipment: "catEquipment",
+  other: "catOther",
+};
 
 const ORG_TYPE_KEY: Record<string, string> = {
   hospital: "orgTypeHospital",
@@ -47,7 +57,7 @@ export default function StockBoardPage() {
   const [formKind, setFormKind] = useState<Kind | null>(
     params.get("kind") === "surplus" ? "surplus" : params.get("kind") === "need" ? "need" : null,
   );
-  const [form, setForm] = useState({ medicine_name: "", quantity: "", urgency: "normal", notes: "" });
+  const [form, setForm] = useState({ item_name: "", category: "medicine" as Category, quantity: "", urgency: "normal", notes: "" });
   const [saving, setSaving] = useState(false);
 
   const load = (f: Filter = filter, q: string = search) => {
@@ -71,13 +81,14 @@ export default function StockBoardPage() {
     try {
       await api.post("/stock-board", {
         kind: formKind,
-        medicine_name: form.medicine_name.trim(),
+        item_name: form.item_name.trim(),
+        category: form.category,
         quantity: Number(form.quantity),
         urgency: formKind === "need" ? form.urgency : "normal",
         notes: form.notes.trim() || null,
       });
       setMsg(t("postPublished"));
-      setForm({ medicine_name: "", quantity: "", urgency: "normal", notes: "" });
+      setForm({ item_name: "", category: "medicine", quantity: "", urgency: "normal", notes: "" });
       setFormKind(null);
       load();
     } catch (ex) { setErr(apiError(ex)); }
@@ -136,7 +147,8 @@ export default function StockBoardPage() {
 
       {err && <ErrorBox text={err} />}{msg && <SuccessBox text={msg} />}
 
-      {/* Simple form: medicine name + quantity, everything else optional */}
+      {/* Simple form: item name + quantity, everything else optional.
+          Any item works — medicine, blood, supplies, equipment. */}
       {formKind && (
         <form onSubmit={publish} className="card space-y-3">
           <div className="flex items-center justify-between">
@@ -149,13 +161,21 @@ export default function StockBoardPage() {
           </div>
           <div className="grid md:grid-cols-2 gap-3">
             <input
-              className="input" required placeholder={t("medicineName")} aria-label={t("medicineName")}
-              value={form.medicine_name} onChange={(e) => setForm({ ...form, medicine_name: e.target.value })}
+              className="input" required placeholder={t("itemName")} aria-label={t("itemName")}
+              value={form.item_name} onChange={(e) => setForm({ ...form, item_name: e.target.value })}
             />
             <input
               className="input" required type="number" min="1" placeholder={t("quantity")} aria-label={t("quantity")}
               value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })}
             />
+            <select
+              className="input" aria-label={t("category")}
+              value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value as Category })}
+            >
+              {CATEGORIES.map((c) => (
+                <option key={c} value={c}>{t(CATEGORY_KEY[c])}</option>
+              ))}
+            </select>
             {formKind === "need" && (
               <select
                 className="input" aria-label={t("urgency")}
@@ -171,6 +191,11 @@ export default function StockBoardPage() {
               value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })}
             />
           </div>
+          {form.category === "blood" && (
+            <p className="text-xs text-amber-200/90 bg-amber-400/10 border border-amber-300/25 rounded-xl px-3 py-2">
+              {t("bloodNote")}
+            </p>
+          )}
           <button className="btn-primary justify-center w-full md:w-auto" disabled={saving}>
             {saving ? t("loading") : t("publishPost")}
           </button>
@@ -191,7 +216,7 @@ export default function StockBoardPage() {
         <span className="relative flex-1 min-w-[180px]">
           <Search size={15} className="absolute start-3 top-1/2 -translate-y-1/2 text-paper/40" aria-hidden="true" />
           <input
-            className="input !ps-9" placeholder={t("searchMedicine")} aria-label={t("searchMedicine")}
+            className="input !ps-9" placeholder={t("searchItem")} aria-label={t("searchItem")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") load(filter, search); }}
@@ -205,13 +230,19 @@ export default function StockBoardPage() {
         <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
           {rows.map((r) => {
             const kind = s(r.kind) as Kind;
+            const category = (s(r.category) || "medicine") as Category;
             const mine = Boolean(r.is_mine);
             const closed = s(r.status) === "closed";
             return (
               <div key={s(r.id)} className={`card space-y-3 ${closed ? "opacity-55" : ""}`}>
                 <div className="flex items-start justify-between gap-2">
-                  <span className={`badge ${kind === "need" ? "bg-amber-400/15 text-amber-200 border border-amber-300/25" : "bg-teal-bright/15 text-mint border border-teal-bright/30"}`}>
-                    {kind === "need" ? t("iNeed") : t("iHaveSurplus")}
+                  <span className="flex items-center gap-1.5">
+                    <span className={`badge ${kind === "need" ? "bg-amber-400/15 text-amber-200 border border-amber-300/25" : "bg-teal-bright/15 text-mint border border-teal-bright/30"}`}>
+                      {kind === "need" ? t("iNeed") : t("iHaveSurplus")}
+                    </span>
+                    <span className="badge bg-paper/[0.07] text-paper/70 border border-mint/15">
+                      {t(CATEGORY_KEY[category] ?? "catOther")}
+                    </span>
                   </span>
                   {kind === "need" && s(r.urgency) !== "normal" && (
                     <span className={`badge ${urgencyBadge(s(r.urgency))}`}>
@@ -220,7 +251,7 @@ export default function StockBoardPage() {
                   )}
                 </div>
                 <div>
-                  <div className="font-display font-semibold text-paper text-lg leading-snug">{s(r.medicine_name)}</div>
+                  <div className="font-display font-semibold text-paper text-lg leading-snug">{s(r.item_name)}</div>
                   <div className="text-sm text-paper/60 mt-0.5">
                     {t("quantity")}: <span className="font-semibold text-paper">{s(r.quantity)}</span>
                   </div>
@@ -240,6 +271,11 @@ export default function StockBoardPage() {
                   </div>
                   {s(r.notes) && <p className="text-paper/60">{s(r.notes)}</p>}
                 </div>
+                {category === "blood" && (
+                  <p className="text-xs text-amber-200/90 bg-amber-400/10 border border-amber-300/25 rounded-xl px-3 py-2">
+                    {t("bloodNote")}
+                  </p>
+                )}
                 {/* Inventory cross-check: who has surplus (for needs) or who is running low (for surplus) */}
                 {Array.isArray(r.matches) && (r.matches as Row[]).length > 0 && (
                   <div className="rounded-xl bg-paper/[0.04] border border-mint/15 p-2.5 space-y-2">

@@ -4,8 +4,8 @@ from typing import Optional
 from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
 from .models import (
-    BloodRequestStatus, OrderStatus, OrgStatus, OrgType, Role, StockPostKind,
-    StockPostStatus, TransferStatus,
+    BloodRequestStatus, OrderStatus, OrgStatus, OrgType, Role,
+    StockPostCategory, StockPostKind, StockPostStatus, TransferStatus,
 )
 
 
@@ -372,13 +372,16 @@ class MessageIn(BaseModel):
 
 class StockPostIn(BaseModel):
     kind: StockPostKind
-    medicine_name: str = Field(min_length=2, max_length=200)
+    # Free-text item name («اسم الصنف») — any item, not just medicines:
+    # blood («دم A+»), syringes, consumables, equipment…
+    item_name: str = Field(min_length=2, max_length=200)
+    category: StockPostCategory = StockPostCategory.medicine
     product_id: Optional[int] = None
     quantity: int = Field(gt=0)
     urgency: str = Field(default="normal", pattern=r"^(normal|urgent|emergency)$")
     notes: Optional[str] = None
 
-    @field_validator("medicine_name", "notes", mode="before")
+    @field_validator("item_name", "notes", mode="before")
     @classmethod
     def _normalize_text(cls, v):
         return _blank_to_none(v) if isinstance(v, str) else v
@@ -388,11 +391,14 @@ class StockMatchOut(BaseModel):
     """One cross-org inventory match for a stock-board post.
 
     For a «ناقصني» (need) post: an organization holding surplus of the
-    same medicine (stock above its reorder level); surplus_quantity is
+    same item (stock above its reorder level); surplus_quantity is
     how much it could spare. For a «عندي زيادة» (surplus) post: an
-    organization running low on the same medicine; shortage_quantity is
-    how far below its reorder level it sits. Informational only — the
-    humans still coordinate through chat and the normal order flows.
+    organization running low on the same item; shortage_quantity is
+    how far below its reorder level it sits. Matches only happen when
+    the typed item name matches a catalog product in inventory;
+    non-catalog items (blood, supplies…) simply have no matches.
+    Informational only — the humans still coordinate through chat and
+    the normal order flows.
     """
     organization_id: int
     org_name: str
@@ -413,7 +419,8 @@ class StockPostOut(BaseModel):
     org_type: OrgType
     org_city: Optional[str] = None
     kind: StockPostKind
-    medicine_name: str
+    item_name: str
+    category: StockPostCategory = StockPostCategory.medicine
     product_id: Optional[int] = None
     quantity: int
     urgency: str

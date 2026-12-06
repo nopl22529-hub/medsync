@@ -97,13 +97,13 @@ def test_stock_board_need_and_surplus(client):
     pharm = login(client, "pharmacy1@medsync.demo")
     # Hospital posts a need (only medicine name + quantity required)
     need = client.post("/api/v1/stock-board", headers=hosp, json={
-        "kind": "need", "medicine_name": "Insulin Glargine", "quantity": 50, "urgency": "urgent"})
+        "kind": "need", "item_name": "Insulin Glargine", "quantity": 50, "urgency": "urgent"})
     assert need.status_code == 201, need.text
     need = need.json()
     assert need["kind"] == "need" and need["status"] == "open" and need["is_mine"] is True
     # Pharmacy posts a surplus of the same medicine
     surplus = client.post("/api/v1/stock-board", headers=pharm, json={
-        "kind": "surplus", "medicine_name": "Insulin Glargine", "quantity": 30})
+        "kind": "surplus", "item_name": "Insulin Glargine", "quantity": 30})
     assert surplus.status_code == 201, surplus.text
     # Board is cross-org: pharmacy sees the hospital's need
     board = client.get("/api/v1/stock-board", headers=pharm).json()
@@ -159,7 +159,7 @@ def test_stock_board_inventory_matches(client):
 
     # Hospital 1 posts a need with different casing/spacing (name normalization).
     need = client.post("/api/v1/stock-board", headers=hosp1, json={
-        "kind": "need", "medicine_name": "test match  medicine 10mg", "quantity": 40})
+        "kind": "need", "item_name": "test match  medicine 10mg", "quantity": 40})
     assert need.status_code == 201, need.text
     need = need.json()
     match_orgs = {m["organization_id"]: m for m in need["matches"]}
@@ -178,9 +178,60 @@ def test_stock_board_inventory_matches(client):
 
     # Surplus posts are cross-checked the other way: who is running low.
     surplus = client.post("/api/v1/stock-board", headers=pharm1, json={
-        "kind": "surplus", "medicine_name": "Test Match Medicine 10mg", "quantity": 30})
+        "kind": "surplus", "item_name": "Test Match Medicine 10mg", "quantity": 30})
     assert surplus.status_code == 201, surplus.text
     low_orgs = {m["organization_id"]: m for m in surplus.json()["matches"]}
     assert org(hosp2) in low_orgs, surplus.json()["matches"]
     assert low_orgs[org(hosp2)]["shortage_quantity"] == 15
     assert org(pharm1) not in low_orgs
+
+
+def test_stock_board_any_item_categories(client):
+    """The board is not limited to medicines: blood, supplies, equipment
+    and other items post and list normally, with an optional category."""
+    hosp = login(client, "hospital1@medsync.demo")
+    pharm = login(client, "pharmacy1@medsync.demo")
+
+    # Blood need: item name carries the blood type, quantity is in units.
+    blood = client.post("/api/v1/stock-board", headers=hosp, json={
+        "kind": "need", "item_name": "دم A+", "category": "blood",
+        "quantity": 4, "urgency": "emergency"})
+    assert blood.status_code == 201, blood.text
+    blood = blood.json()
+    assert blood["item_name"] == "دم A+" and blood["category"] == "blood"
+    assert blood["matches"] == []  # non-catalog item: no inventory matches
+
+    # Supplies surplus (a syringe, not a medicine).
+    syringes = client.post("/api/v1/stock-board", headers=pharm, json={
+        "kind": "surplus", "item_name": "حقنة 5 مل", "category": "supplies",
+        "quantity": 200})
+    assert syringes.status_code == 201, syringes.text
+    assert syringes.json()["category"] == "supplies"
+
+    # Equipment need.
+    device = client.post("/api/v1/stock-board", headers=hosp, json={
+        "kind": "need", "item_name": "جهاز قياس ضغط", "category": "equipment",
+        "quantity": 2})
+    assert device.status_code == 201, device.text
+    assert device.json()["category"] == "equipment"
+
+    # Category is optional and defaults to medicine.
+    plain = client.post("/api/v1/stock-board", headers=hosp, json={
+        "kind": "need", "item_name": "Paracetamol 500mg", "quantity": 10})
+    assert plain.status_code == 201, plain.text
+    assert plain.json()["category"] == "medicine"
+
+    # Unknown categories are rejected.
+    bad = client.post("/api/v1/stock-board", headers=hosp, json={
+        "kind": "need", "item_name": "شيء ما", "category": "food", "quantity": 1})
+    assert bad.status_code == 422
+
+    # All item types show on the cross-org board and are searchable by name.
+    board = client.get("/api/v1/stock-board", headers=pharm).json()
+    by_id = {p["id"]: p for p in board}
+    for post in (blood, syringes.json(), device.json(), plain.json()):
+        assert post["id"] in by_id
+        assert by_id[post["id"]]["category"] == post["category"]
+    searched = client.get("/api/v1/stock-board", headers=pharm,
+                          params={"q": "حقنة"}).json()
+    assert syringes.json()["id"] in {p["id"] for p in searched}

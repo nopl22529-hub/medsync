@@ -1,14 +1,20 @@
 """Stock board: simple need/surplus posts («ناقصني» / «عندي زيادة»).
 
-Any approved organization posts a medicine it needs or has extra of
-(name + quantity, everything else optional). The board is cross-org:
-everyone sees open posts and contacts the poster through in-site chat.
+Any approved organization posts an item it needs or has extra of
+(item name + quantity, everything else optional). The board is NOT
+limited to medicines: blood units («دم A+»), syringes, consumables and
+equipment are all postable (see StockPostCategory). The board is
+cross-org: everyone sees open posts and contacts the poster through
+in-site chat.
 
 Posts are cross-checked against real inventory: a «ناقصني» post also
-lists other organizations holding surplus of the same medicine (stock
+lists other organizations holding surplus of the same item (stock
 above their reorder level), and a «عندي زيادة» post lists organizations
-running low on it. Matching is informational only — no automatic stock
-movement; humans coordinate, then use the normal order/transfer flows.
+running low on it. Matching is by normalized item name against catalog
+products, so non-catalog items simply have no matches. Matching is
+informational only — no automatic stock movement; humans coordinate,
+then use the normal order/transfer flows. For blood, compatibility is
+a specialist medical decision; the board never allocates anything.
 """
 import re
 from datetime import date
@@ -30,20 +36,21 @@ MAX_MATCHES = 10
 
 
 def _norm(name: str | None) -> str:
-    """Normalize a medicine/product name for matching: casefold + collapse
+    """Normalize an item/product name for matching: casefold + collapse
     whitespace, so "paracetamol  500mg" matches "Paracetamol 500mg"."""
     return re.sub(r"\s+", " ", (name or "").strip().casefold())
 
 
-def _name_matches(medicine_norm: str, product: Product) -> bool:
-    """A typed medicine name matches a catalog product when it equals the
+def _name_matches(item_norm: str, product: Product) -> bool:
+    """A typed item name matches a catalog product when it equals the
     product (or generic) name, or is its leading words — so typing
-    "Paracetamol" still finds "Paracetamol 500mg"."""
-    if not medicine_norm:
+    "Paracetamol" still finds "Paracetamol 500mg". Non-catalog items
+    (blood, syringes, equipment…) match nothing and post normally."""
+    if not item_norm:
         return False
     for candidate in (product.name, product.generic_name):
         cand = _norm(candidate)
-        if cand and (cand == medicine_norm or cand.startswith(medicine_norm + " ")):
+        if cand and (cand == item_norm or cand.startswith(item_norm + " ")):
             return True
     return False
 
@@ -52,9 +59,9 @@ def _product_ids_for_post(post: StockPost, products: list[Product]) -> set[int]:
     ids: set[int] = set()
     if post.product_id is not None:
         ids.add(post.product_id)
-    med = _norm(post.medicine_name)
+    item = _norm(post.item_name)
     for p in products:
-        if _name_matches(med, p):
+        if _name_matches(item, p):
             ids.add(p.id)
     return ids
 
@@ -116,7 +123,7 @@ def _matches_for_posts(db: Session, posts: list[StockPost]) -> dict[int, list[St
                     matches.append(StockMatchOut(
                         organization_id=org.id, org_name=org.name,
                         org_type=org.type, org_city=org.city,
-                        product_name=a["product"].name if a["product"] else post.medicine_name,
+                        product_name=a["product"].name if a["product"] else post.item_name,
                         surplus_quantity=a["surplus"],
                         total_quantity=a["total"],
                         nearest_expiry=a["nearest_expiry"],
@@ -128,7 +135,7 @@ def _matches_for_posts(db: Session, posts: list[StockPost]) -> dict[int, list[St
                     matches.append(StockMatchOut(
                         organization_id=org.id, org_name=org.name,
                         org_type=org.type, org_city=org.city,
-                        product_name=a["product"].name if a["product"] else post.medicine_name,
+                        product_name=a["product"].name if a["product"] else post.item_name,
                         shortage_quantity=shortage,
                         total_quantity=a["total"],
                         nearest_expiry=a["nearest_expiry"],
@@ -147,7 +154,8 @@ def _out(post: StockPost, org: Organization, user: User,
         org_type=org.type,
         org_city=org.city,
         kind=post.kind,
-        medicine_name=post.medicine_name,
+        item_name=post.item_name,
+        category=post.category,
         product_id=post.product_id,
         quantity=post.quantity,
         urgency=post.urgency,
@@ -171,7 +179,8 @@ def create_post(body: StockPostIn, db: Session = Depends(get_db),
         organization_id=user.organization_id,
         created_by_user_id=user.id,
         kind=body.kind,
-        medicine_name=body.medicine_name.strip(),
+        item_name=body.item_name.strip(),
+        category=body.category,
         product_id=body.product_id,
         quantity=body.quantity,
         urgency=body.urgency if body.kind == StockPostKind.need else "normal",
@@ -180,7 +189,7 @@ def create_post(body: StockPostIn, db: Session = Depends(get_db),
     db.add(post)
     db.flush()
     audit(db, user, "create_stock_post", "stock_post", post.id,
-          f"{body.kind.value} {body.medicine_name} x{body.quantity}")
+          f"{body.kind.value} [{body.category.value}] {body.item_name} x{body.quantity}")
     db.commit()
     db.refresh(post)
     matches = _matches_for_posts(db, [post]).get(post.id, [])
@@ -199,7 +208,7 @@ def list_posts(kind: StockPostKind | None = None, q: str | None = None,
     if kind is not None:
         query = query.filter(StockPost.kind == kind)
     if q:
-        query = query.filter(StockPost.medicine_name.ilike(f"%{q.strip()}%"))
+        query = query.filter(StockPost.item_name.ilike(f"%{q.strip()}%"))
     rows = query.order_by(StockPost.created_at.desc()).limit(200).all()
     matches = _matches_for_posts(db, [p for p, _ in rows])
     return [_out(p, o, user, matches.get(p.id, [])) for p, o in rows]

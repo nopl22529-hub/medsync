@@ -71,8 +71,19 @@ class TransferStatus(str, enum.Enum):
 
 
 class StockPostKind(str, enum.Enum):
-    need = "need"        # «ناقصني» — the org is missing this medicine
-    surplus = "surplus"  # «عندي زيادة» — the org has extra of this medicine
+    need = "need"        # «ناقصني» — the org is missing this item
+    surplus = "surplus"  # «عندي زيادة» — the org has extra of this item
+
+
+class StockPostCategory(str, enum.Enum):
+    """What kind of item a stock-board post is about. The board is NOT
+    limited to medicines: blood units, syringes, consumables and
+    equipment are all postable items."""
+    medicine = "medicine"    # دواء
+    blood = "blood"          # دم (e.g. «دم A+», quantity in units)
+    supplies = "supplies"    # مستلزمات (syringes, gloves, consumables…)
+    equipment = "equipment"  # أجهزة
+    other = "other"          # أخرى
 
 
 class StockPostStatus(str, enum.Enum):
@@ -373,19 +384,28 @@ class Invite(Base):
 class StockPost(Base):
     """Simple need/surplus board post («ناقصني» / «عندي زيادة»).
 
-    Any approved organization can post a medicine it needs or has extra of.
-    The board is cross-org (like marketplace search): everyone sees open
-    posts and contacts the poster through in-site chat. Posts carry a
-    free-text medicine name (what the user typed) plus an optional catalog
-    product link. No automatic matching or stock movement happens here —
-    humans coordinate, then use the normal order/transfer flows.
+    Any approved organization can post an item it needs or has extra of —
+    not just medicines: blood units, syringes, consumables, equipment,
+    anything (see StockPostCategory). The board is cross-org (like
+    marketplace search): everyone sees open posts and contacts the poster
+    through in-site chat. Posts carry a free-text item name («اسم الصنف»,
+    what the user typed) plus an optional catalog product link. No
+    automatic matching or stock movement happens here — humans coordinate,
+    then use the normal order/transfer flows. For blood posts the board is
+    coordination only: blood compatibility is a specialist medical
+    decision, never an automatic allocation.
     """
     __tablename__ = "stock_posts"
     id = Column(Integer, primary_key=True)
     organization_id = Column(ForeignKey("organizations.id"), nullable=False, index=True)
     created_by_user_id = Column(ForeignKey("users.id"), nullable=True)
     kind = Column(Enum(StockPostKind), nullable=False, index=True)
-    medicine_name = Column(String(200), nullable=False, index=True)
+    # Free-text item name («اسم الصنف»). The DB column keeps its original
+    # name "medicine_name" (pre-generalization) so no rename migration is
+    # needed on the live database.
+    item_name = Column("medicine_name", String(200), nullable=False, index=True)
+    category = Column(Enum(StockPostCategory), default=StockPostCategory.medicine,
+                      nullable=False, index=True)
     product_id = Column(ForeignKey("products.id"), nullable=True, index=True)
     quantity = Column(Integer, nullable=False)
     urgency = Column(String(20), default="normal", nullable=False)  # normal|urgent|emergency (need posts)

@@ -25,6 +25,8 @@ _ADDED_COLUMNS = [
     ("products", "status", "VARCHAR(20) NOT NULL DEFAULT 'approved'"),
     ("products", "created_by_user_id", "INTEGER"),
     ("users", "org_role", "VARCHAR(20) NOT NULL DEFAULT 'owner'"),
+    # Stock board generalized beyond medicines (2026-12-06).
+    ("stock_posts", "category", "VARCHAR(20) NOT NULL DEFAULT 'medicine'"),
 ]
 
 
