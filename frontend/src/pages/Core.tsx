@@ -136,7 +136,7 @@ export function InventoryPage() {
   const [rows, setRows] = useState<Row[]>([]);
   const [products, setProducts] = useState<Row[]>([]);
   const [err, setErr] = useState(""); const [msg, setMsg] = useState("");
-  const [form, setForm] = useState({ product_id: "", batch_number: "", quantity: "10", expiry_date: "", reorder_level: "20", unit_cost: "10" });
+  const [form, setForm] = useState({ product_id: "", batch_number: "", quantity: "", manufacturing_date: "", expiry_date: "", reorder_level: "", unit_cost: "" });
   const load = () => api.get("/inventory").then((r) => setRows(r.data)).catch((e) => setErr(apiError(e)));
   useEffect(() => { load(); api.get("/products").then((r) => setProducts(r.data)).catch(() => {}); }, []);
   const nameOf = (id: unknown) => s(products.find((p) => p.id === id)?.name || id);
@@ -144,8 +144,8 @@ export function InventoryPage() {
     e.preventDefault(); setErr(""); setMsg("");
     if (!form.product_id) { setErr("Select or add a product first."); return; }
     try {
-      await api.post("/inventory", { product_id: Number(form.product_id), batch_number: form.batch_number, quantity: Number(form.quantity), expiry_date: form.expiry_date || null, reorder_level: Number(form.reorder_level), unit_cost: Number(form.unit_cost) });
-      setMsg("Inventory item added."); load();
+      await api.post("/inventory", { product_id: Number(form.product_id), batch_number: form.batch_number, quantity: Number(form.quantity), manufacturing_date: form.manufacturing_date || null, expiry_date: form.expiry_date || null, reorder_level: Number(form.reorder_level), unit_cost: Number(form.unit_cost) });
+      setMsg("Inventory item added."); setForm({ product_id: "", batch_number: "", quantity: "", manufacturing_date: "", expiry_date: "", reorder_level: "", unit_cost: "" }); load();
     } catch (ex) { setErr(apiError(ex)); }
   }
   async function adjust(id: unknown, delta: number) {
@@ -174,21 +174,28 @@ export function InventoryPage() {
       <form onSubmit={add} className="card grid md:grid-cols-3 gap-3">
         <ProductPicker value={form.product_id ? Number(form.product_id) : null}
           onChange={(p) => setForm({ ...form, product_id: p ? String(p.id) : "" })} />
-        <input className="input" required placeholder="Batch number" value={form.batch_number} onChange={(e) => setForm({ ...form, batch_number: e.target.value })} aria-label="Batch number" />
-        <input className="input" required type="number" min="0" placeholder="Quantity" value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} aria-label="Quantity" />
-        <input className="input" type="date" value={form.expiry_date} onChange={(e) => setForm({ ...form, expiry_date: e.target.value })} aria-label="Expiry date" />
-        <input className="input" type="number" min="0" placeholder="Reorder level" value={form.reorder_level} onChange={(e) => setForm({ ...form, reorder_level: e.target.value })} aria-label="Reorder level" />
-        <button className="btn-primary justify-center">Add batch</button>
+        <input className="input" required placeholder={t("batchNumber")} value={form.batch_number} onChange={(e) => setForm({ ...form, batch_number: e.target.value })} aria-label={t("batchNumber")} />
+        <input className="input" required type="number" min="0" placeholder={t("quantity")} value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} aria-label={t("quantity")} />
+        <label className="block">
+          <span className="block text-xs text-paper/50 mb-1">{t("manufacturingDate")}</span>
+          <input className="input" type="date" value={form.manufacturing_date} onChange={(e) => setForm({ ...form, manufacturing_date: e.target.value })} aria-label={t("manufacturingDate")} />
+        </label>
+        <label className="block">
+          <span className="block text-xs text-paper/50 mb-1">{t("expiryDate")}</span>
+          <input className="input" required type="date" value={form.expiry_date} onChange={(e) => setForm({ ...form, expiry_date: e.target.value })} aria-label={t("expiryDate")} />
+        </label>
+        <input className="input" type="number" min="0" placeholder={t("reorderLevel")} value={form.reorder_level} onChange={(e) => setForm({ ...form, reorder_level: e.target.value })} aria-label={t("reorderLevel")} />
+        <button className="btn-primary justify-center">{t("addBatch")}</button>
       </form>
       {rows.length === 0 ? <Empty text="No inventory yet. Add your first batch above." /> : (
         <div className="card overflow-x-auto"><table className="tbl min-w-[640px]">
-          <thead><tr><th>Product</th><th>Batch</th><th>Qty</th><th>Reorder</th><th>Expiry</th><th>Actions</th></tr></thead>
+          <thead><tr><th>Product</th><th>Batch</th><th>Qty</th><th>Reorder</th><th>{t("manufacturingDate")}</th><th>Expiry</th><th>Actions</th></tr></thead>
           <tbody>{rows.map((r) => (
             <tr key={s(r.id)}>
               <td className="font-medium text-paper">{nameOf(r.product_id)}</td>
               <td>{s(r.batch_number)}</td>
               <td>{Number(r.quantity) <= Number(r.reorder_level) ? <span className="badge bg-red-500/15 text-red-200 border border-red-400/30">{s(r.quantity)} low</span> : s(r.quantity)}</td>
-              <td>{s(r.reorder_level)}</td><td>{s(r.expiry_date) || "—"}</td>
+              <td>{s(r.reorder_level)}</td><td>{s(r.manufacturing_date) || "—"}</td><td>{s(r.expiry_date) || "—"}</td>
               <td><span className="flex gap-2"><button className="btn-ghost !py-1 !px-3" onClick={() => adjust(r.id, 10)}>+10</button><button className="btn-ghost !py-1 !px-3" onClick={() => adjust(r.id, -1)}>−1</button></span></td>
             </tr>))}</tbody></table></div>
       )}

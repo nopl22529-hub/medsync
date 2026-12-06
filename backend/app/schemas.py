@@ -179,6 +179,7 @@ class InventoryIn(BaseModel):
     product_id: int
     batch_number: str = Field(min_length=1, max_length=100)
     quantity: int = Field(ge=0)
+    manufacturing_date: Optional[date] = None
     expiry_date: Optional[date] = None
     reorder_level: int = Field(default=10, ge=0)
     unit_cost: float = Field(default=0, ge=0)

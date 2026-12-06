@@ -282,6 +282,11 @@ const en = {
   shortBy: "Short by: {{count}}",
   nearestExpiry: "Nearest expiry",
   moreMatches: "+{{count}} more",
+  batchNumber: "Batch number",
+  reorderLevel: "Reorder level",
+  manufacturingDate: "Manufacturing date",
+  expiryDate: "Expiry date",
+  addBatch: "Add batch",
 };
 
 const ar = {
@@ -552,6 +557,11 @@ const ar = {
   shortBy: "ناقص: {{count}}",
   nearestExpiry: "أقرب انتهاء",
   moreMatches: "+{{count}} كمان",
+  batchNumber: "رقم التشغيلة",
+  reorderLevel: "حد إعادة الطلب",
+  manufacturingDate: "تاريخ الصنع",
+  expiryDate: "تاريخ الانتهاء",
+  addBatch: "إضافة تشغيلة",
 };
 
 i18n.use(initReactI18next).init({

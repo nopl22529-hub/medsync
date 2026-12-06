@@ -144,8 +144,9 @@ def test_stock_board_inventory_matches(client):
     # Pharmacy 1 holds surplus: 100 in stock, reorder level 20 -> surplus 80.
     r = client.post("/api/v1/inventory", headers=pharm1, json={
         "product_id": pid, "batch_number": "TM-SURPLUS", "quantity": 100,
-        "reorder_level": 20, "expiry_date": "2027-06-01"})
+        "reorder_level": 20, "manufacturing_date": "2026-01-15", "expiry_date": "2027-06-01"})
     assert r.status_code == 201, r.text
+    assert r.json()["manufacturing_date"] == "2026-01-15"
     # Pharmacy 2 has even more, but EXPIRED -> must not count as surplus.
     r = client.post("/api/v1/inventory", headers=pharm2, json={
         "product_id": pid, "batch_number": "TM-EXPIRED", "quantity": 500,

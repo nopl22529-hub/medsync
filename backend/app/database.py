@@ -27,6 +27,8 @@ _ADDED_COLUMNS = [
     ("users", "org_role", "VARCHAR(20) NOT NULL DEFAULT 'owner'"),
     # Stock board generalized beyond medicines (2026-12-06).
     ("stock_posts", "category", "VARCHAR(20) NOT NULL DEFAULT 'medicine'"),
+    # Batch manufacturing date alongside expiry (2026-12-06).
+    ("inventory", "manufacturing_date", "DATE"),
 ]
 
 

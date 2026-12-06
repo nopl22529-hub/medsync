@@ -170,6 +170,7 @@ class InventoryItem(Base):
     product_id = Column(ForeignKey("products.id"), nullable=False, index=True)
     batch_number = Column(String(100), nullable=False, index=True)
     quantity = Column(Integer, default=0, nullable=False)
+    manufacturing_date = Column(Date, nullable=True)
     expiry_date = Column(Date, nullable=True, index=True)
     reorder_level = Column(Integer, default=10, nullable=False)
     unit_cost = Column(Float, default=0, nullable=False)
