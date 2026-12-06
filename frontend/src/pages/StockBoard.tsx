@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { CheckCircle2, MapPin, MessageCircle, PackageMinus, PackagePlus, Search, X } from "lucide-react";
 import { api, apiError } from "../lib/api";
+import { useAuth } from "../lib/auth";
 import { Empty, ErrorBox, Loading } from "../components/Layout";
 
 type Row = Record<string, unknown>;
@@ -35,6 +36,7 @@ async function startChat(navigate: ReturnType<typeof useNavigate>, orgId: unknow
 
 export default function StockBoardPage() {
   const { t, i18n } = useTranslation();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -238,6 +240,41 @@ export default function StockBoardPage() {
                   </div>
                   {s(r.notes) && <p className="text-paper/60">{s(r.notes)}</p>}
                 </div>
+                {/* Inventory cross-check: who has surplus (for needs) or who is running low (for surplus) */}
+                {Array.isArray(r.matches) && (r.matches as Row[]).length > 0 && (
+                  <div className="rounded-xl bg-paper/[0.04] border border-mint/15 p-2.5 space-y-2">
+                    <div className="text-xs font-semibold text-paper/80">
+                      {kind === "need" ? t("availableAt") : t("needsThis")}
+                    </div>
+                    {(r.matches as Row[]).slice(0, 3).map((m) => (
+                      <div key={s(m.organization_id)} className="flex items-center justify-between gap-2">
+                        <div className="text-xs text-paper/65 min-w-0">
+                          <span className="font-medium text-paper/85">{s(m.org_name)}</span>
+                          {s(m.org_city) && <span> · {s(m.org_city)}</span>}
+                          <div>
+                            {kind === "need"
+                              ? t("surplusQty", { count: Number(m.surplus_quantity) || 0 })
+                              : t("shortBy", { count: Number(m.shortage_quantity) || 0 })}
+                            {s(m.nearest_expiry) && (
+                              <> · {t("nearestExpiry")}: {new Date(s(m.nearest_expiry)).toLocaleDateString(i18n.language === "ar" ? "ar-EG" : "en-GB")}</>
+                            )}
+                          </div>
+                        </div>
+                        {Number(m.organization_id) !== user?.organization_id && (
+                          <button
+                            type="button" className="btn-primary !py-1 !px-2.5 text-xs shrink-0"
+                            onClick={() => startChat(navigate, m.organization_id).catch((e) => setErr(apiError(e)))}
+                          >
+                            <MessageCircle size={13} aria-hidden="true" /> {t("message")}
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                    {(r.matches as Row[]).length > 3 && (
+                      <div className="text-xs text-paper/45">{t("moreMatches", { count: (r.matches as Row[]).length - 3 })}</div>
+                    )}
+                  </div>
+                )}
                 <div className="pt-1">
                   {mine ? (
                     closed ? (

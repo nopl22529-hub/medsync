@@ -248,7 +248,7 @@ const en = {
 
   /* ---- stock board (need / surplus) ---- */
   stockBoard: "Needs & Surplus",
-  descStockBoard: "Missing a medicine, or have extra? Post it here — other organizations see it and can message you.",
+  descStockBoard: "Missing a medicine, or have extra? Post it here — we'll show who has it in stock, and you can message them.",
   iNeed: "I need",
   iHaveSurplus: "I have surplus",
   medicineName: "Medicine name",
@@ -267,6 +267,12 @@ const en = {
   postClosedBadge: "Closed",
   noPosts: "No posts yet. Be the first to post a need or a surplus.",
   searchMedicine: "Search medicine…",
+  availableAt: "Available at",
+  surplusQty: "Surplus: {{count}}",
+  needsThis: "Needs this",
+  shortBy: "Short by: {{count}}",
+  nearestExpiry: "Nearest expiry",
+  moreMatches: "+{{count}} more",
 };
 
 const ar = {
@@ -503,7 +509,7 @@ const ar = {
 
   /* ---- stock board (need / surplus) ---- */
   stockBoard: "الاحتياجات والفائض",
-  descStockBoard: "ناقصك دواء أو عندك زيادة؟ انشر هنا — المنظمات التانية هتشوفه وتقدر تراسلك.",
+  descStockBoard: "ناقصك دواء أو عندك زيادة؟ انشر هنا — هنوريك مين عنده في المخزن وتقدر تراسله.",
   iNeed: "ناقصني",
   iHaveSurplus: "عندي زيادة",
   medicineName: "اسم الدواء",
@@ -522,6 +528,12 @@ const ar = {
   postClosedBadge: "مغلق",
   noPosts: "لا توجد منشورات بعد. كن أول من ينشر احتياجًا أو فائضًا.",
   searchMedicine: "ابحث عن دواء…",
+  availableAt: "متوفر عند",
+  surplusQty: "زيادة: {{count}}",
+  needsThis: "محتاجينه",
+  shortBy: "ناقص: {{count}}",
+  nearestExpiry: "أقرب انتهاء",
+  moreMatches: "+{{count}} كمان",
 };
 
 i18n.use(initReactI18next).init({

@@ -125,3 +125,62 @@ def test_stock_board_need_and_surplus(client):
     assert need["id"] not in {p["id"] for p in board_after}
     mine = client.get("/api/v1/stock-board/mine", headers=hosp).json()
     assert any(p["id"] == need["id"] and p["status"] == "closed" for p in mine)
+
+
+def test_stock_board_inventory_matches(client):
+    supplier = login(client, "supplier1@medsync.demo")
+    hosp1 = login(client, "hospital1@medsync.demo")
+    hosp2 = login(client, "hospital2@medsync.demo")
+    pharm1 = login(client, "pharmacy1@medsync.demo")
+    pharm2 = login(client, "pharmacy2@medsync.demo")
+    org = lambda h: client.get("/api/v1/auth/me", headers=h).json()["organization_id"]
+
+    # Fresh product so seeded random inventory cannot interfere.
+    product = client.post("/api/v1/products", headers=supplier, json={
+        "name": "Test Match Medicine 10mg", "generic_name": "Testmatchin", "unit": "tablet"})
+    assert product.status_code == 201, product.text
+    pid = product.json()["id"]
+
+    # Pharmacy 1 holds surplus: 100 in stock, reorder level 20 -> surplus 80.
+    r = client.post("/api/v1/inventory", headers=pharm1, json={
+        "product_id": pid, "batch_number": "TM-SURPLUS", "quantity": 100,
+        "reorder_level": 20, "expiry_date": "2027-06-01"})
+    assert r.status_code == 201, r.text
+    # Pharmacy 2 has even more, but EXPIRED -> must not count as surplus.
+    r = client.post("/api/v1/inventory", headers=pharm2, json={
+        "product_id": pid, "batch_number": "TM-EXPIRED", "quantity": 500,
+        "reorder_level": 20, "expiry_date": "2020-01-01"})
+    assert r.status_code == 201, r.text
+    # Hospital 2 is running low: 5 in stock, reorder level 20 -> shortage 15.
+    r = client.post("/api/v1/inventory", headers=hosp2, json={
+        "product_id": pid, "batch_number": "TM-LOW", "quantity": 5,
+        "reorder_level": 20, "expiry_date": "2027-06-01"})
+    assert r.status_code == 201, r.text
+
+    # Hospital 1 posts a need with different casing/spacing (name normalization).
+    need = client.post("/api/v1/stock-board", headers=hosp1, json={
+        "kind": "need", "medicine_name": "test match  medicine 10mg", "quantity": 40})
+    assert need.status_code == 201, need.text
+    need = need.json()
+    match_orgs = {m["organization_id"]: m for m in need["matches"]}
+    assert org(pharm1) in match_orgs, need["matches"]
+    assert match_orgs[org(pharm1)]["surplus_quantity"] == 80
+    assert match_orgs[org(pharm1)]["total_quantity"] == 100
+    assert match_orgs[org(pharm1)]["nearest_expiry"] == "2027-06-01"
+    assert org(pharm2) not in match_orgs  # expired stock excluded
+    assert org(hosp1) not in match_orgs   # never match your own org
+
+    # Matches also appear on the cross-org board.
+    board = client.get("/api/v1/stock-board", headers=pharm1).json()
+    board_need = next(p for p in board if p["id"] == need["id"])
+    assert any(m["organization_id"] == org(pharm1) and m["surplus_quantity"] == 80
+               for m in board_need["matches"])
+
+    # Surplus posts are cross-checked the other way: who is running low.
+    surplus = client.post("/api/v1/stock-board", headers=pharm1, json={
+        "kind": "surplus", "medicine_name": "Test Match Medicine 10mg", "quantity": 30})
+    assert surplus.status_code == 201, surplus.text
+    low_orgs = {m["organization_id"]: m for m in surplus.json()["matches"]}
+    assert org(hosp2) in low_orgs, surplus.json()["matches"]
+    assert low_orgs[org(hosp2)]["shortage_quantity"] == 15
+    assert org(pharm1) not in low_orgs

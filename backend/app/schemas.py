@@ -384,6 +384,28 @@ class StockPostIn(BaseModel):
         return _blank_to_none(v) if isinstance(v, str) else v
 
 
+class StockMatchOut(BaseModel):
+    """One cross-org inventory match for a stock-board post.
+
+    For a «ناقصني» (need) post: an organization holding surplus of the
+    same medicine (stock above its reorder level); surplus_quantity is
+    how much it could spare. For a «عندي زيادة» (surplus) post: an
+    organization running low on the same medicine; shortage_quantity is
+    how far below its reorder level it sits. Informational only — the
+    humans still coordinate through chat and the normal order flows.
+    """
+    organization_id: int
+    org_name: str
+    org_type: OrgType
+    org_city: Optional[str] = None
+    product_name: str
+    surplus_quantity: Optional[int] = None
+    shortage_quantity: Optional[int] = None
+    total_quantity: int = 0
+    nearest_expiry: Optional[date] = None
+    batch_count: int = 0
+
+
 class StockPostOut(BaseModel):
     id: int
     organization_id: int
@@ -400,6 +422,7 @@ class StockPostOut(BaseModel):
     is_mine: bool = False
     is_demo: bool
     created_at: datetime
+    matches: list[StockMatchOut] = []
 
 
 class MessageOut(BaseModel):
